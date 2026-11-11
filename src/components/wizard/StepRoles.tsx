@@ -15,7 +15,7 @@ import { StepCard } from "./StepCard";
 import { LocationTabs, useLocations, type Loc } from "./LocationTabs";
 
 type Dept = { id: string; name: string; work_groups: { code: string } | null };
-type Role = { id: string; department_id: string; code: string; name: string; is_critical: boolean; is_heavy: boolean };
+type Role = { id: string; department_id: string; code: string; name: string; is_critical: boolean; is_heavy: boolean; sort_order: number };
 type Off = { id: string; role_id: string; end_offset_min: number; start_offset_min: number };
 type Patch = { end_offset_min?: number; start_offset_min?: number };
 type RunFn = (f: () => Promise<unknown>) => Promise<void>;

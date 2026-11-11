@@ -29,7 +29,7 @@ export const Route = createFileRoute("/planning")({
 });
 
 type Shift = { id: string; role_id: string; employee_id: string | null; service_date: string; starts_at: string; ends_at: string; status: string;
-  roles: { name: string; department_id: string; departments: { name: string; work_group_id: string } | null } | null; service_windows: { label: string; code: string } | null };
+  roles: { name: string; department_id: string; sort_order: number; departments: { name: string; work_group_id: string } | null } | null; service_windows: { label: string; code: string } | null };
 type Reason = "ferie" | "permesso" | "malattia" | "altro";
 const REASONS: { v: Reason; l: string }[] = [{ v: "ferie", l: "Ferie" }, { v: "permesso", l: "Permesso" }, { v: "malattia", l: "Malattia" }, { v: "altro", l: "Altro" }];
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
@@ -255,7 +255,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
             <div className="mt-4 overflow-x-auto pb-2"><div className="grid min-w-max grid-cols-[repeat(7,minmax(10.5rem,1fr))] gap-3">
               {WEEKDAYS.map((name, i) => {
                 const day = addDays(week, i);
-                const list = shifts.filter((s) => s.service_date === day);
+                const list = shifts.filter((s) => s.service_date === day).sort((a, b) => (a.roles?.sort_order ?? 100) - (b.roles?.sort_order ?? 100) || a.starts_at.localeCompare(b.starts_at));
                 return (
                   <div key={day} className="min-w-0">
                     <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{name.slice(0, 3)} {day.slice(8)}</p>
