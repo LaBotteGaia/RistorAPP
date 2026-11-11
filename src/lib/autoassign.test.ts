@@ -202,3 +202,16 @@ describe("preferenza turni spezzati", () => {
     expect(out.get("pranzo")).not.toBe(out.get("cena"));
   });
 });
+
+describe("equità tra stesso monte ore", () => {
+  it("stesso numero di turni a chi ha le stesse ore", () => {
+    const shifts = [0, 1, 2, 3].map((d) => sh(`p${d}`, d, "pranzo", 11, 15));
+    const r = autoAssign(shifts, [cand("a", { weeklyLimitMin: 1800 }), cand("b", { weeklyLimitMin: 1800 })], { ...DEFAULT_RULES, minDaysOff: 0 });
+    const n = (id: string) => [...r.values()].filter((x) => x === id).length;
+    expect([n("a"), n("b")]).toEqual([2, 2]);
+  });
+  it("sabato e domenica a persone diverse con le stesse ore", () => {
+    const r = autoAssign([sh("sab", 5, "cena", 19, 23), sh("dom", 6, "cena", 19, 23)], [cand("a", { weeklyLimitMin: 1800 }), cand("b", { weeklyLimitMin: 1800 })]);
+    expect(r.get("sab")).not.toBe(r.get("dom"));
+  });
+});
