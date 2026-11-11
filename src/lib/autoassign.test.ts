@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoAssign, type ACand, type AShift } from "./autoassign";
+import { autoAssign, DEFAULT_RULES, type ACand, type AShift } from "./autoassign";
 
 const H = 3600000;
 const sh = (id: string, weekday: number, code: string, startH: number, endH: number, role = "cam"): AShift =>
@@ -30,5 +30,32 @@ describe("autoAssign", () => {
     expect(r.get("s1")).toBe("a");
     expect(r.get("s2")).toBeUndefined();
     expect(r.get("s3")).toBeUndefined();
+  });
+});
+
+describe("regole di rotazione", () => {
+  const free = { ...DEFAULT_RULES, minRestHours: 0, maxDaysInRow: 0 };
+  it("chi chiude il venerdì sera non apre alle 9 del sabato", () => {
+    const r = autoAssign([sh("ven", 4, "cena", 19, 24), sh("sab", 5, "pranzo", 9, 15)], [cand("a")], free);
+    expect(r.get("ven")).toBe("a");
+    expect(r.get("sab")).toBeUndefined();
+  });
+  it("rispetta 11 ore di riposo tra due turni", () => {
+    const r = autoAssign([sh("a1", 0, "cena", 19, 23), sh("a2", 1, "pranzo", 9, 15)], [cand("a")], { ...DEFAULT_RULES, noCloseOpen: false });
+    expect(r.get("a2")).toBeUndefined();
+  });
+  it("non supera 6 giorni consecutivi", () => {
+    const days = [0, 1, 2, 3, 4, 5, 6].map((d) => sh(`d${d}`, d, "pranzo", 11, 15));
+    const r = autoAssign(days, [cand("a")]);
+    expect(r.size).toBe(6);
+  });
+  it("con un solo turno al giorno non fa lo spezzato", () => {
+    const r = autoAssign([sh("p", 0, "pranzo", 11, 15), sh("c", 0, "cena", 19, 23)], [cand("a")], { ...free, maxShiftsPerDay: 1, noCloseOpen: false });
+    expect(r.get("c")).toBeUndefined();
+  });
+  it("ruota rispetto alla settimana precedente", () => {
+    const prev = { ...sh("h", -7, "pranzo", 11, 15), employee_id: "a" };
+    const r = autoAssign([sh("s", 0, "pranzo", 11, 15)], [cand("a"), cand("b")], DEFAULT_RULES, [prev]);
+    expect(r.get("s")).toBe("b");
   });
 });
