@@ -1,0 +1,129 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { Printer } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { must } from "@/lib/db";
+import { WEEKDAYS } from "@/lib/presets";
+import { addDays } from "@/lib/week";
+import { fmtH, leaveInWeek, shiftMinutes } from "@/lib/report";
+import { AppShell } from "@/components/app/AppShell";
+import { Button } from "@/components/ui/button";
+import type { Tenant } from "@/routes/wizard";
+
+export const Route = createFileRoute("/stampa")({
+  validateSearch: (s: Record<string, unknown>) => ({ loc: String(s.loc ?? ""), week: String(s.week ?? "") }),
+  head: () => ({
+    meta: [
+      { title: "Stampa turni e report settimanale — Turni & Ferie" },
+      { name: "description", content: "Foglio turni A4 e report ore, ferie, permessi e malattie per reparto." },
+      { property: "og:title", content: "Stampa turni e report settimanale — Turni & Ferie" },
+      { property: "og:description", content: "Foglio turni A4 e report ore, ferie, permessi e malattie per reparto." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: () => <AppShell title="Stampa settimana">{(t) => <Print tenant={t} />}</AppShell>,
+});
+
+type S = { id: string; employee_id: string | null; service_date: string; starts_at: string; ends_at: string;
+  roles: { name: string; departments: { work_group_id: string } | null } | null; service_windows: { label: string } | null };
+const hm = (iso: string) => new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+const dlabel = (d: string) => new Date(d).toLocaleDateString("it-IT", { day: "numeric", month: "short" });
+
+function Print({ tenant }: { tenant: Tenant }) {
+  const { loc, week } = Route.useSearch();
+  const end = addDays(week, 6);
+  const q = useQuery({
+    queryKey: ["stampa", loc, week], enabled: !!loc && !!week,
+    queryFn: async () => {
+      const [l, shifts, emps, wgs, weeks, leaves, changes] = await Promise.all([
+        must(supabase.from("locations").select("name").eq("id", loc)),
+        must(supabase.from("shifts").select("id,employee_id,service_date,starts_at,ends_at,roles(name,departments(work_group_id)),service_windows(label)")
+          .eq("location_id", loc).gte("service_date", week).lte("service_date", end).neq("status", "cancelled").order("starts_at")),
+        must(supabase.from("employees").select("id,full_name").eq("tenant_id", tenant.id)),
+        must(supabase.from("work_groups").select("id,name").eq("tenant_id", tenant.id).order("sort_order")),
+        must(supabase.from("schedule_weeks").select("work_group_id,status").eq("tenant_id", tenant.id).eq("week_start", week)),
+        must(supabase.from("leave_requests").select("employee_id,kind,start_date,end_date,debit_centihours").eq("tenant_id", tenant.id).eq("status", "agreed").lte("start_date", end).gte("end_date", week)),
+        must(supabase.from("shift_changes").select("work_group_id,reason,before_row").eq("tenant_id", tenant.id).eq("week_start", week)),
+      ]);
+      return { name: (l[0] as { name: string } | undefined)?.name ?? "", shifts: shifts as unknown as S[],
+        emps: new Map((emps as { id: string; full_name: string }[]).map((e) => [e.id, e.full_name])),
+        wgs: wgs as { id: string; name: string }[], weeks: weeks as { work_group_id: string; status: string }[],
+        leaves: leaves as { employee_id: string; kind: string; start_date: string; end_date: string; debit_centihours: number }[],
+        changes: changes as { work_group_id: string; reason: string; before_row: { employee_id?: string } | null }[] };
+    },
+  });
+  const d = q.data;
+  if (!d) return <p className="text-muted-foreground">Caricamento…</p>;
+  const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
+  const groups = d.wgs.filter((g) => d.shifts.some((s) => s.roles?.departments?.work_group_id === g.id));
+  const isConf = (g: string) => d.weeks.some((w) => w.work_group_id === g && w.status === "confirmed");
+  const name = (id: string | null) => (id ? d.emps.get(id) ?? "—" : "Da assegnare");
+
+  return (
+    <div className="space-y-6 text-foreground">
+      <div className="flex flex-wrap items-center gap-3 print:hidden">
+        <p className="text-sm text-muted-foreground">Formato A4 orizzontale. Il foglio turni sta su una pagina, il report segue su pagina nuova.</p>
+        <Button className="ml-auto" onClick={() => window.print()}><Printer className="mr-2 h-4 w-4" />Stampa</Button>
+      </div>
+
+      <section>
+        <h2 className="font-display text-xl">{d.name} · Turni {dlabel(week)} – {dlabel(end)}</h2>
+        {groups.length === 0 && <p className="mt-2 text-muted-foreground">Nessun turno in questa settimana.</p>}
+        <table className="mt-2 w-full table-fixed border-collapse text-[10px] leading-tight">
+          <thead><tr><th className="w-28 border p-1 text-left">Persona</th>{days.map((dd, i) => <th key={dd} className="border p-1">{WEEKDAYS[(i + 0) % 7]?.short ?? ""} {dlabel(dd)}</th>)}</tr></thead>
+          <tbody>
+            {groups.map((g) => {
+              const gs = d.shifts.filter((s) => s.roles?.departments?.work_group_id === g.id);
+              const people = [...new Set(gs.map((s) => s.employee_id))].sort((a, b) => name(a).localeCompare(name(b)));
+              return [
+                <tr key={g.id}><td colSpan={8} className="border bg-muted p-1 font-semibold">{g.name}{isConf(g.id) ? "" : " (bozza)"}</td></tr>,
+                ...people.map((p) => (
+                  <tr key={g.id + (p ?? "x")}>
+                    <td className="border p-1 font-medium">{name(p)}</td>
+                    {days.map((dd) => <td key={dd} className="border p-1 align-top">
+                      {gs.filter((s) => s.employee_id === p && s.service_date === dd).map((s) => <div key={s.id}>{hm(s.starts_at)}–{hm(s.ends_at)} <span className="text-muted-foreground">{s.roles?.name}</span></div>)}
+                    </td>)}
+                  </tr>
+                )),
+              ];
+            })}
+          </tbody>
+        </table>
+      </section>
+
+      <section className="print-break space-y-4">
+        <h2 className="font-display text-xl">Report settimanale · {d.name} · {dlabel(week)} – {dlabel(end)}</h2>
+        {groups.map((g) => {
+          const gs = d.shifts.filter((s) => s.roles?.departments?.work_group_id === g.id && s.employee_id);
+          const people = [...new Set(gs.map((s) => s.employee_id!))].sort((a, b) => name(a).localeCompare(name(b)));
+          return (
+            <div key={g.id} className="break-inside-avoid">
+              <h3 className="font-semibold">{g.name} {isConf(g.id) ? "· confermata" : "· bozza"}</h3>
+              <table className="mt-1 w-full border-collapse text-xs">
+                <thead><tr className="bg-muted"><th className="border p-1 text-left">Persona</th><th className="border p-1 text-left">Turni lavorati</th><th className="border p-1">Ore</th><th className="border p-1">Ferie h</th><th className="border p-1">Permessi h</th><th className="border p-1">Malattia (turni)</th></tr></thead>
+                <tbody>{people.map((p) => {
+                  const mine = gs.filter((s) => s.employee_id === p);
+                  const min = mine.reduce((a, s) => a + shiftMinutes(s), 0);
+                  const lv = (k: string[]) => d.leaves.filter((l) => l.employee_id === p && k.includes(l.kind)).reduce((a, l) => a + leaveInWeek(l, week, end), 0) / 100;
+                  const sick = d.changes.filter((c) => c.reason === "malattia" && c.work_group_id === g.id && c.before_row?.employee_id === p).length;
+                  return (
+                    <tr key={p}>
+                      <td className="border p-1 font-medium">{name(p)}</td>
+                      <td className="border p-1">{mine.map((s) => `${dlabel(s.service_date)} ${hm(s.starts_at)}–${hm(s.ends_at)}`).join(" · ")}</td>
+                      <td className="border p-1 text-center">{fmtH(min)}</td>
+                      <td className="border p-1 text-center">{lv(["ferie"]) || "—"}</td>
+                      <td className="border p-1 text-center">{lv(["permesso", "rol", "ex_festivita"]) || "—"}</td>
+                      <td className="border p-1 text-center">{sick || "—"}</td>
+                    </tr>
+                  );
+                })}</tbody>
+              </table>
+            </div>
+          );
+        })}
+        <p className="text-[10px] text-muted-foreground">Ore ipotetiche calcolate sui turni pianificati. Ferie e permessi approvati, ripartiti sui giorni della settimana.</p>
+      </section>
+    </div>
+  );
+}
