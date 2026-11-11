@@ -309,16 +309,19 @@ export type Database = {
       employee_roles: {
         Row: {
           employee_id: string
+          is_primary: boolean
           role_id: string
           tenant_id: string
         }
         Insert: {
           employee_id: string
+          is_primary?: boolean
           role_id: string
           tenant_id: string
         }
         Update: {
           employee_id?: string
+          is_primary?: boolean
           role_id?: string
           tenant_id?: string
         }
