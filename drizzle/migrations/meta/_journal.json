@@ -127,6 +127,13 @@
       "when": 1794436775777,
       "tag": "0017_employee_split_pref",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1794437216950,
+      "tag": "0018_batch_assign_and_index",
+      "breakpoints": true
     }
   ]
 }
