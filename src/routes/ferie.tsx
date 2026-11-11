@@ -33,6 +33,8 @@ const STATUS: Record<string, string> = { proposed: "Da approvare", agreed: "Appr
 type Req = { id: string; employee_id: string; kind: Kind; status: string; start_date: string; end_date: string; debit_centihours: number };
 type Led = { employee_id: string; leave_kind: Kind; amount_centihours: number };
 const h = (c: number) => (c / 100).toLocaleString("it-IT", { maximumFractionDigits: 2 });
+/** Istante locale (fuso del browser): giorno + ora, con eventuale giorno in più. */
+const span = (d: string, t: string, plus: number) => { const x = new Date(`${d}T${t}:00`); x.setDate(x.getDate() + plus); return x.toISOString(); };
 const fd = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("it-IT", { day: "numeric", month: "short" });
 
 function Leave({ tenant }: { tenant: Tenant }) {
@@ -117,14 +119,19 @@ function NewRequest({ tenantId, emps, run }: { tenantId: string; emps: { id: str
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
   const [hours, setHours] = useState("");
-  const suggested = kind === "ferie" ? Math.max(daysBetween(from, to), 1) * 8 : 4;
+  const [fromPart, setFromPart] = useState<"day" | "eve">("day");
+  const [toPart, setToPart] = useState<"day" | "lunch">("day");
+  const days = Math.max(daysBetween(from, to), 1) - (fromPart === "eve" ? 0.5 : 0) - (toPart === "lunch" ? 0.5 : 0);
+  const suggested = Math.max(days, 0.5) * 8;
   return (
     <section className="rounded-xl border bg-card p-5 shadow-sm">
       <h2 className="font-display text-2xl text-foreground">Nuova richiesta</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Le ore si scalano dal saldo solo quando la richiesta viene approvata.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Puoi iniziare dalla cena del primo giorno o finire dopo il pranzo dell'ultimo: i turni liberi restano assegnabili. Le ore si scalano dal saldo solo quando la richiesta viene approvata.</p>
       <form className="mt-4 grid gap-3 md:grid-cols-6" onSubmit={(e) => { e.preventDefault(); if (!emp) return;
         const c = Math.round(Number((hours || String(suggested)).replace(",", ".")) * 100);
-        run(() => must(supabase.from("leave_requests").insert({ tenant_id: tenantId, employee_id: emp, kind, start_date: from, end_date: to < from ? from : to, debit_centihours: c, status: "proposed", source: "manual" } as never)), "Richiesta inserita");
+        run(() => must(supabase.from("leave_requests").insert({ tenant_id: tenantId, employee_id: emp, kind, start_date: from, end_date: to < from ? from : to,
+          ...(fromPart === "eve" || toPart === "lunch" ? { starts_at: span(from, fromPart === "eve" ? "16:00" : "05:00", 0), ends_at: span(to < from ? from : to, toPart === "lunch" ? "16:00" : "05:00", toPart === "lunch" ? 0 : 1) } : {}),
+          debit_centihours: c, status: "proposed", source: "manual" } as never)), "Richiesta inserita");
         setHours(""); }}>
         <select aria-label="Persona" className="h-9 rounded-md border bg-background px-2 text-sm md:col-span-2" value={emp} onChange={(e) => setEmp(e.target.value)}>
           {emps.map((x) => <option key={x.id} value={x.id}>{x.full_name}</option>)}
@@ -134,6 +141,12 @@ function NewRequest({ tenantId, emps, run }: { tenantId: string; emps: { id: str
         </select>
         <Input aria-label="Dal" type="date" value={from} onChange={(e) => { setFrom(e.target.value); if (to < e.target.value) setTo(e.target.value); }} />
         <Input aria-label="Al" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
+        <select aria-label="Primo giorno" className="h-9 rounded-md border bg-background px-2 text-sm md:col-span-3" value={fromPart} onChange={(e) => setFromPart(e.target.value as "day" | "eve")}>
+          <option value="day">Primo giorno: intera giornata</option><option value="eve">Primo giorno: solo dalla cena</option>
+        </select>
+        <select aria-label="Ultimo giorno" className="h-9 rounded-md border bg-background px-2 text-sm md:col-span-3" value={toPart} onChange={(e) => setToPart(e.target.value as "day" | "lunch")}>
+          <option value="day">Ultimo giorno: intera giornata</option><option value="lunch">Ultimo giorno: fino al pranzo</option>
+        </select>
         <Input aria-label="Ore da scalare" inputMode="decimal" placeholder={`${suggested} h`} value={hours} onChange={(e) => setHours(e.target.value)} />
         <Button type="submit" className="md:col-span-6 md:justify-self-start" disabled={emps.length === 0}><Plus className="mr-1 h-4 w-4" />Inserisci richiesta</Button>
       </form>
