@@ -1,7 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Check, LogOut } from "lucide-react";
+import { ArrowLeft, Check, LogOut, Save, SkipForward } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { must } from "@/lib/db";
@@ -94,6 +95,27 @@ function WizardPage() {
           })}
         </nav>
         <section>
+          {tenant && (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2">
+              {reached > 6 ? (
+                <>
+                  <Button variant="outline" size="sm" onClick={() => (current > 1 ? setView(current - 1) : navigate({ to: "/planning" }))}>
+                    <ArrowLeft className="mr-2 h-4 w-4" />Torna
+                  </Button>
+                  <Button size="sm" onClick={async () => { await qc.invalidateQueries(); toast.success("Configurazione salvata"); navigate({ to: "/planning" }); }}>
+                    <Save className="mr-2 h-4 w-4" />Salva
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <span className="text-sm text-muted-foreground">Ogni passo si salva da solo: puoi fermarti e riprendere più tardi.</span>
+                  <Button variant="outline" size="sm" onClick={() => { toast.success("Configurazione salvata: riprendi quando vuoi da questa pagina"); navigate({ to: "/planning" }); }}>
+                    <SkipForward className="mr-2 h-4 w-4" />Salta e riprendi più tardi
+                  </Button>
+                </>
+              )}
+            </div>
+          )}
           {current === 1 && <StepGroup tenant={tenant} onDone={() => advance(1)} />}
           {current === 2 && tenant && <StepStructure tenant={tenant} onDone={() => advance(2)} />}
           {current === 3 && tenant && <StepRoles tenant={tenant} onDone={() => advance(3)} />}
