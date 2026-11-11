@@ -189,7 +189,18 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
       if (same.length) return c.splitPref === "split" ? 250 : -250;
       return 0;
     };
-    const score = (c: ACand) => splitScore(c) +
+    // Equità nel segmento: chi ha lo stesso monte ore fa lo stesso numero di turni, festivi (dom) e prefestivi (sab, ven sera) ripartiti.
+    const inDept = (c: ACand) => (load.get(c.id) ?? []).filter((x) => x.weekday >= 0 && x.weekday <= 6 && (s.dept == null || x.dept === s.dept));
+    const kindOf = (x: AShift) => (x.weekday === 6 ? "fest" : isWeekend(x) ? "pref" : "fer");
+    const peers = (c: ACand) => ok.filter((p) => !p.flexible && !c.flexible && p.weeklyLimitMin === c.weeklyLimitMin);
+    const fair = (c: ACand) => {
+      const pr = peers(c); if (pr.length < 2) return 0;
+      const k = kindOf(s);
+      const n = (p: ACand) => inDept(p).length, nk = (p: ACand) => inDept(p).filter((x) => kindOf(x) === k).length;
+      const minN = Math.min(...pr.map(n)), minK = Math.min(...pr.map(nk));
+      return (n(c) - minN) * 90 + (k !== "fer" ? (nk(c) - minK) * 70 : 0);
+    };
+    const score = (c: ACand) => splitScore(c) - fair(c) +
       // contratti a ore prima, a chiamata/collaboratori come riempitivi (ma la mansione chiave principale resta prioritaria)
       (c.flexible ? -350 : 0) -
       // livellamento: penalità crescente oltre la soglia, e lieve preferenza per chi ha meno presenze
