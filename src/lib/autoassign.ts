@@ -116,8 +116,14 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
 
     const isKey = (s: AShift) => !!rules.keyRoles?.[s.role_id];
   const isEve = (s: AShift) => !!s.window_code && EVENING.has(s.window_code);
+  const keyPrim = (c: ACand) => { const p = c.roles.find((r) => r.primary); return p && rules.keyRoles?.[p.role_id] ? p.role_id : null; };
+  let cur: AShift;
+  const keyPrimOnSecondary = (c: ACand) => { const k = keyPrim(c); return !!k && k !== cur.role_id; };
+  const keyCovered = (role: string, s: AShift) => shifts.some((x) => x.id !== s.id && x.role_id === role && x.weekday === s.weekday &&
+    x.window_code === s.window_code && (x.employee_id || out.has(x.id)));
   // Fase 1: mansioni chiave; fase 2: tutte le altre.
   for (const s of [...shifts].filter((x) => !x.employee_id).sort((a, b) => Number(isKey(b)) - Number(isKey(a)) || a.start - b.start)) {
+    cur = s;
     const dur = (s.end - s.start) / 60000;
     const pick = (strict: boolean) => cands.filter((c) => {
       if (!c.roles.some((r) => r.role_id === s.role_id)) return false;
@@ -139,6 +145,8 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
         const counted = primCap > 0 ? thisWeek.filter(isEve) : thisWeek.filter((x) => isEve(x) && x.role_id === s.role_id);
         if (cap > 0 && counted.length >= cap) return false;
       }
+      // Anti-spreco: una figura chiave non fa una mansione secondaria se il suo ruolo chiave è già presidiato in quel servizio.
+      if (strict && keyPrimOnSecondary(c) && keyCovered(keyPrim(c)!, s)) return false;
       if (isKey(s)) {
         if (rules.noSplitKeyEvening && sameDay.some((x) => isKey(x) && isEve(x) !== isEve(s))) return false;
       }
@@ -166,7 +174,9 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
     const score = (c: ACand) =>
       (below(c) ? 500 : 0) +
       (c.prefs.some((p) => p.pref === "always" && matches(p, s)) ? 1000 : 0) +
-      (c.roles.some((r) => r.role_id === s.role_id && r.primary) ? 100 : 0) -
+      // la mansione principale prevale su rotazione e monte ore; le figure chiave restano libere per il loro ruolo
+      (c.roles.some((r) => r.role_id === s.role_id && r.primary) ? 400 : 0) -
+      (keyPrimOnSecondary(c) ? 200 : 0) -
       (rules.rotate && lastWeek(c.id, s) ? 30 : 0) -
       (rules.fairWeekends && isWeekend(s) ? (wkend.get(c.id) ?? 0) * 20 : 0) -
       weOff(c) +
