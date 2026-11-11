@@ -1,0 +1,119 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Plus, X } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { latestVersionId, must } from "@/lib/db";
+import { OFFSET_MAX, OFFSET_MIN, OFFSET_STEP, PRESET_ROLES, slugify, type WorkGroupCode } from "@/lib/presets";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
+import type { Tenant } from "@/routes/wizard";
+import { StepCard } from "./StepCard";
+import { LocationTabs, useLocations, type Loc } from "./LocationTabs";
+
+type Dept = { id: string; name: string; work_groups: { code: string } | null };
+type Role = { id: string; department_id: string; code: string; name: string; is_critical: boolean; is_heavy: boolean };
+type Off = { id: string; role_id: string; end_offset_min: number };
+type RunFn = (f: () => Promise<unknown>) => Promise<void>;
+
+export function StepRoles({ tenant, onDone }: { tenant: Tenant; onDone: () => void }) {
+  const locs = useLocations(tenant.id).data ?? [];
+  const [sel, setSel] = useState<string | null>(null);
+  const loc = locs.find((l) => l.id === sel) ?? locs[0];
+  return (
+    <div className="space-y-6">
+      <StepCard title="Mansioni e deflusso" hint="Per ogni gruppo di lavoro: le mansioni e quanto prima o dopo la chiusura finisce il turno.">
+        <LocationTabs locs={locs} value={loc?.id ?? null} onChange={setSel} />
+      </StepCard>
+      {loc && <LocationRoles key={loc.id} tenantId={tenant.id} loc={loc} />}
+      <div className="flex justify-end"><Button onClick={onDone}>Salva e continua</Button></div>
+    </div>
+  );
+}
+
+function LocationRoles({ tenantId, loc }: { tenantId: string; loc: Loc }) {
+  const qc = useQueryClient();
+  const key = ["roles", loc.id];
+  const q = useQuery({
+    queryKey: key,
+    queryFn: async () => {
+      const versionId = await latestVersionId(loc.id);
+      const [depts, roles, offs] = await Promise.all([
+        must(supabase.from("departments").select("id,name,work_groups(code)").eq("location_id", loc.id)),
+        must(supabase.from("roles").select("id,department_id,code,name,is_critical,is_heavy").eq("location_id", loc.id).order("name")),
+        must(supabase.from("role_offsets").select("id,role_id,end_offset_min").eq("config_version_id", versionId).is("area_id", null)),
+      ]);
+      return { versionId, depts: depts as unknown as Dept[], roles: roles as Role[], offs: offs as Off[] };
+    },
+  });
+  const run: RunFn = async (f) => { try { await f(); await qc.invalidateQueries({ queryKey: key }); } catch (e) { toast.error((e as Error).message); } };
+  if (!q.data) return <p className="text-muted-foreground">Caricamento…</p>;
+  const { versionId, depts, roles, offs } = q.data;
+  if (depts.length === 0) return <p className="text-muted-foreground">Attiva almeno un gruppo di lavoro al passo 2 per questo locale.</p>;
+
+  async function setOffset(roleId: string, value: number) {
+    const existing = offs.find((o) => o.role_id === roleId);
+    if (existing) await must(supabase.from("role_offsets").update({ end_offset_min: value }).eq("id", existing.id));
+    else await must(supabase.from("role_offsets").insert({ tenant_id: tenantId, location_id: loc.id, config_version_id: versionId, role_id: roleId, end_offset_min: value }));
+  }
+  async function addRole(deptId: string, code: string, name: string, offset: number, critical = false, heavy = false) {
+    const r = await must(supabase.from("roles").insert({ tenant_id: tenantId, location_id: loc.id, department_id: deptId, code, name, is_critical: critical, is_heavy: heavy }).select("id").single());
+    await setOffset(r.id, offset);
+  }
+
+  return (
+    <>
+      {depts.map((d) => {
+        const list = roles.filter((r) => r.department_id === d.id);
+        const preset = PRESET_ROLES[(d.work_groups?.code ?? "") as WorkGroupCode] ?? [];
+        return (
+          <StepCard key={d.id} title={`${d.name} · ${loc.name}`}>
+            {list.length === 0 && preset.length > 0 && (
+              <Button variant="secondary" className="mb-4" onClick={() => run(async () => { for (const p of preset) await addRole(d.id, p.code, p.name, p.offset, p.critical, p.heavy); })}>
+                Usa il preset ({preset.map((p) => p.name).join(", ")})
+              </Button>
+            )}
+            <div className="space-y-3">
+              {list.map((r) => (
+                <RoleRow key={r.id} role={r} offset={offs.find((o) => o.role_id === r.id)?.end_offset_min ?? 0} run={run} setOffset={setOffset} />
+              ))}
+            </div>
+            <NewRole onAdd={(name) => run(() => addRole(d.id, slugify(name), name, 0))} />
+          </StepCard>
+        );
+      })}
+    </>
+  );
+}
+
+function RoleRow({ role, offset, run, setOffset }: { role: Role; offset: number; run: RunFn; setOffset: (id: string, v: number) => Promise<void> }) {
+  const [v, setV] = useState(offset);
+  const label = v === 0 ? "alla chiusura" : v < 0 ? `${-v} min prima` : `${v} min dopo`;
+  return (
+    <div className="grid items-center gap-4 rounded-lg border bg-background p-4 md:grid-cols-[180px_1fr_auto_auto_auto]">
+      <span className="font-medium text-foreground">{role.name}</span>
+      <div>
+        <Slider aria-label={`Fine turno ${role.name}`} min={OFFSET_MIN} max={OFFSET_MAX} step={OFFSET_STEP} value={[v]}
+          onValueChange={([x]) => setV(x)} onValueCommit={([x]) => run(() => setOffset(role.id, x))} />
+        <p className="mt-1 text-xs text-muted-foreground">Fine turno: {label}</p>
+      </div>
+      <label className="flex items-center gap-2 text-sm"><Switch checked={role.is_critical}
+        onCheckedChange={(c) => run(() => must(supabase.from("roles").update({ is_critical: c }).eq("id", role.id)))} />Critica</label>
+      <label className="flex items-center gap-2 text-sm"><Switch checked={role.is_heavy}
+        onCheckedChange={(c) => run(() => must(supabase.from("roles").update({ is_heavy: c }).eq("id", role.id)))} />Pesante</label>
+      <Button variant="ghost" size="icon" aria-label={`Elimina ${role.name}`} onClick={() => run(() => must(supabase.from("roles").delete().eq("id", role.id)))}><X className="h-4 w-4" /></Button>
+    </div>
+  );
+}
+
+function NewRole({ onAdd }: { onAdd: (name: string) => void }) {
+  const [name, setName] = useState("");
+  return (
+    <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) { onAdd(name.trim()); setName(""); } }}>
+      <Input aria-label="Nuova mansione" placeholder="Nuova mansione" className="max-w-xs" value={name} onChange={(e) => setName(e.target.value)} />
+      <Button type="submit" variant="secondary"><Plus className="mr-1 h-4 w-4" />Aggiungi</Button>
+    </form>
+  );
+}
