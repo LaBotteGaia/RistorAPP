@@ -342,6 +342,45 @@ export type Database = {
           },
         ]
       }
+      employee_service_prefs: {
+        Row: {
+          employee_id: string
+          pref: string
+          tenant_id: string
+          weekday: number
+          window_code: string
+        }
+        Insert: {
+          employee_id: string
+          pref: string
+          tenant_id: string
+          weekday: number
+          window_code?: string
+        }
+        Update: {
+          employee_id?: string
+          pref?: string
+          tenant_id?: string
+          weekday?: number
+          window_code?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "employee_service_prefs_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employee_service_prefs_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       employees: {
         Row: {
           active: boolean
