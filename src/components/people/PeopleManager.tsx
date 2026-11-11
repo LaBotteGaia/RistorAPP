@@ -308,7 +308,7 @@ function PrefGrid({ prefs, wins, onSet }: { prefs: Pref[]; wins: [string, string
   );
 }
 
-function ShiftLimits({ e, wins, onSave, onMin }: { e: Emp; wins: [string, string][]; onSave: (week: number | null, byWin: Record<string, number>) => void; onMin: (n: number | null) => void; onMargin: (m: number | null) => void }) {
+function ShiftLimits({ e, wins, onSave, onMin, onMargin }: { e: Emp; wins: [string, string][]; onSave: (week: number | null, byWin: Record<string, number>) => void; onMin: (n: number | null) => void; onMargin: (m: number | null) => void }) {
   const num = (v: string) => (v.trim() === "" ? null : Math.max(0, Math.round(Number(v))));
   const byWin = e.max_shifts_by_window ?? {};
   const setWin = (code: string, v: string) => {
