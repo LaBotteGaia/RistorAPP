@@ -11,7 +11,9 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as FerieRouteImport } from './routes/ferie'
 import { Route as PersoneRouteImport } from './routes/persone'
+import { Route as PlanningRouteImport } from './routes/planning'
 import { Route as WizardRouteImport } from './routes/wizard'
 
 const IndexRoute = IndexRouteImport.update({
@@ -24,9 +26,19 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FerieRoute = FerieRouteImport.update({
+  id: '/ferie',
+  path: '/ferie',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PersoneRoute = PersoneRouteImport.update({
   id: '/persone',
   path: '/persone',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlanningRoute = PlanningRouteImport.update({
+  id: '/planning',
+  path: '/planning',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WizardRoute = WizardRouteImport.update({
@@ -38,34 +50,43 @@ const WizardRoute = WizardRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/ferie': typeof FerieRoute
   '/persone': typeof PersoneRoute
+  '/planning': typeof PlanningRoute
   '/wizard': typeof WizardRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/ferie': typeof FerieRoute
   '/persone': typeof PersoneRoute
+  '/planning': typeof PlanningRoute
   '/wizard': typeof WizardRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/ferie': typeof FerieRoute
   '/persone': typeof PersoneRoute
+  '/planning': typeof PlanningRoute
   '/wizard': typeof WizardRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/persone' | '/wizard'
+  fullPaths: '/' | '/auth' | '/ferie' | '/persone' | '/planning' | '/wizard'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/persone' | '/wizard'
-  id: '__root__' | '/' | '/auth' | '/persone' | '/wizard'
+  to: '/' | '/auth' | '/ferie' | '/persone' | '/planning' | '/wizard'
+  id:
+    '__root__' | '/' | '/auth' | '/ferie' | '/persone' | '/planning' | '/wizard'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRoute: typeof AuthRoute
+  FerieRoute: typeof FerieRoute
   PersoneRoute: typeof PersoneRoute
+  PlanningRoute: typeof PlanningRoute
   WizardRoute: typeof WizardRoute
 }
 
@@ -85,11 +106,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/ferie': {
+      id: '/ferie'
+      path: '/ferie'
+      fullPath: '/ferie'
+      preLoaderRoute: typeof FerieRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/persone': {
       id: '/persone'
       path: '/persone'
       fullPath: '/persone'
       preLoaderRoute: typeof PersoneRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/planning': {
+      id: '/planning'
+      path: '/planning'
+      fullPath: '/planning'
+      preLoaderRoute: typeof PlanningRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/wizard': {
@@ -105,7 +140,9 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRoute,
+  FerieRoute: FerieRoute,
   PersoneRoute: PersoneRoute,
+  PlanningRoute: PlanningRoute,
   WizardRoute: WizardRoute,
 }
 export const routeTree = rootRouteImport
