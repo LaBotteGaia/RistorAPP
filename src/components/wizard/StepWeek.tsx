@@ -79,7 +79,8 @@ function LocationWeek({ tenantId, loc }: { tenantId: string; loc: Loc }) {
               <DayRow key={i} ctx={ctx} dept={d} weekday={i + 1} name={name}
                 roles={roles.filter((r) => r.department_id === d.id)}
                 slots={slots.filter((s) => s.department_id === d.id && s.weekday === i + 1)}
-                prevSlots={i > 0 ? slots.filter((s) => s.department_id === d.id && s.weekday === i) : []}
+                {...prevDay(slots.filter((s) => s.department_id === d.id), i + 1)}
+                openDays={WEEKDAYS.map((_, j) => j + 1).filter((wd) => wd !== i + 1 && !closures.some((c) => c.department_id === d.id && c.weekday === wd))}
                 closed={closures.some((c) => c.department_id === d.id && c.weekday === i + 1)} />
             ))}
           </div>
@@ -89,7 +90,16 @@ function LocationWeek({ tenantId, loc }: { tenantId: string; loc: Loc }) {
   );
 }
 
-function DayRow({ ctx, dept, weekday, name, roles, slots, prevSlots, closed }: { ctx: Ctx; dept: Dept; weekday: number; name: string; roles: Role[]; slots: Slot[]; prevSlots: Slot[]; closed: boolean }) {
+/** Il giorno precedente più vicino che ha ingressi (salta giorni chiusi o vuoti). */
+function prevDay(deptSlots: Slot[], weekday: number): { prevSlots: Slot[]; prevName: string } {
+  for (let wd = weekday - 1; wd >= 1; wd--) {
+    const list = deptSlots.filter((s) => s.weekday === wd);
+    if (list.length) return { prevSlots: list, prevName: (WEEKDAYS[wd - 1] ?? "").toLowerCase() };
+  }
+  return { prevSlots: [], prevName: "" };
+}
+
+function DayRow({ ctx, dept, weekday, name, roles, slots, prevSlots, prevName, openDays, closed }: { ctx: Ctx; dept: Dept; weekday: number; name: string; roles: Role[]; slots: Slot[]; prevSlots: Slot[]; prevName: string; openDays: number[]; closed: boolean }) {
   const { tenantId, locId, versionId, run } = ctx;
   const base = { tenant_id: tenantId, location_id: locId, config_version_id: versionId, department_id: dept.id, weekday };
   const setClosed = (c: boolean) => run(() => c
@@ -99,13 +109,27 @@ function DayRow({ ctx, dept, weekday, name, roles, slots, prevSlots, closed }: {
     await must(supabase.from("department_day_slots").delete().eq("config_version_id", versionId).eq("department_id", dept.id).eq("weekday", weekday));
     if (prevSlots.length) await must(supabase.from("department_day_slots").insert(prevSlots.map((s) => ({ ...base, start_time: s.start_time, headcount: s.headcount, role_id: s.role_id }))));
   });
+  const copyToAll = () => run(async () => {
+    if (!openDays.length) return;
+    await must(supabase.from("department_day_slots").delete().eq("config_version_id", versionId).eq("department_id", dept.id).in("weekday", openDays));
+    await must(supabase.from("department_day_slots").insert(openDays.flatMap((wd) => slots.map((s) => ({ ...base, weekday: wd, start_time: s.start_time, headcount: s.headcount, role_id: s.role_id })))));
+  });
   return (
     <div className="rounded-lg border bg-background p-4">
       <div className="flex flex-wrap items-center gap-4">
         <span className="w-28 font-medium text-foreground">{name}</span>
         <label className="flex items-center gap-2 text-sm"><Switch aria-label={`${dept.name} chiuso ${name}`} checked={closed} onCheckedChange={setClosed} />Chiuso</label>
-        {!closed && prevSlots.length > 0 && (
-          <Button variant="ghost" size="sm" className="ml-auto" onClick={copyPrev}><Copy className="mr-1 h-4 w-4" />Copia dal giorno prima</Button>
+        {!closed && (
+          <div className="ml-auto flex flex-wrap gap-2">
+            {prevSlots.length > 0 && (
+              <Button variant="outline" size="sm" onClick={copyPrev}><Copy className="mr-1 h-4 w-4" />Copia da {prevName}</Button>
+            )}
+            {slots.length > 0 && openDays.length > 0 && (
+              <Button variant="outline" size="sm" onClick={() => { if (confirm(`Sostituire gli ingressi di tutti gli altri giorni aperti con quelli di ${name.toLowerCase()}?`)) copyToAll(); }}>
+                <Copy className="mr-1 h-4 w-4" />Copia su tutti i giorni
+              </Button>
+            )}
+          </div>
         )}
       </div>
       {!closed && (
