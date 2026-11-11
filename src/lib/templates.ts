@@ -18,7 +18,7 @@ export async function snapshotLocation(locId: string): Promise<TemplatePayload> 
     must(supabase.from("operational_areas").select("department_id,name").eq("location_id", locId)),
     must(supabase.from("service_windows").select("id,code,label,sort_order").eq("location_id", locId)),
     must(supabase.from("service_window_hours").select("service_window_id,open_time,close_time").eq("config_version_id", v)),
-    must(supabase.from("roles").select("id,department_id,code,name,is_critical,is_heavy").eq("location_id", locId)),
+    must(supabase.from("roles").select("id,department_id,code,name,is_critical,is_heavy").eq("location_id", locId).is("archived_at", null)),
     must(supabase.from("role_offsets").select("role_id,start_offset_min,end_offset_min").eq("config_version_id", v).is("area_id", null)),
     must(supabase.from("department_day_closures").select("department_id,weekday").eq("config_version_id", v)),
     must(supabase.from("department_day_slots").select("department_id,weekday,start_time,end_time,headcount,role_id,service_window_id").eq("config_version_id", v)),
