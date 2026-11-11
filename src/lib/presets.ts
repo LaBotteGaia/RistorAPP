@@ -84,3 +84,25 @@ export const WIZARD_STEPS = [
   { n: 5, title: "Settimana tipo" },
   { n: 6, title: "Persone, ferie e verifica" },
 ] as const;
+
+/** Profili orari tipici (CCNL Turismo, da verificare con il consulente). Minuti. */
+export const PRESET_CONTRACTS = [
+  { code: "tempo_pieno", name: "Tempo pieno 40h", max_daily_minutes: 600, max_weekly_minutes: 2880, min_rest_minutes: 660 },
+  { code: "part_time_30", name: "Part-time 30h", max_daily_minutes: 480, max_weekly_minutes: 1800, min_rest_minutes: 660 },
+  { code: "part_time_20", name: "Part-time 20h", max_daily_minutes: 360, max_weekly_minutes: 1200, min_rest_minutes: 660 },
+  { code: "chiamata", name: "Lavoro a chiamata", max_daily_minutes: 600, max_weekly_minutes: null, min_rest_minutes: 660 },
+];
+
+export const CONTRACT_KINDS = [
+  { value: "tempo_pieno", label: "Tempo pieno" },
+  { value: "part_time", label: "Part-time" },
+  { value: "chiamata", label: "A chiamata" },
+  { value: "collaborazione_coordinata", label: "Collaborazione" },
+  { value: "socio_lavoratore", label: "Socio lavoratore" },
+  { value: "collaboratore_familiare", label: "Collaboratore familiare" },
+] as const;
+
+/** Anno ferie corrente dato il mese di inizio (1-12). */
+export function vacationYear(startMonth: number, d = new Date()): number {
+  return d.getMonth() + 1 >= startMonth ? d.getFullYear() : d.getFullYear() - 1;
+}

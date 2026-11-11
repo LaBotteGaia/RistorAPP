@@ -11,6 +11,9 @@ import { StepGroup } from "@/components/wizard/StepGroup";
 import { StepStructure } from "@/components/wizard/StepStructure";
 import { StepRoles } from "@/components/wizard/StepRoles";
 import { StepWeek } from "@/components/wizard/StepWeek";
+import { StepContracts } from "@/components/wizard/StepContracts";
+import { PeopleManager } from "@/components/people/PeopleManager";
+import { Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/wizard")({
@@ -95,16 +98,16 @@ function WizardPage() {
           {current === 2 && tenant && <StepStructure tenant={tenant} onDone={() => advance(2)} />}
           {current === 3 && tenant && <StepRoles tenant={tenant} onDone={() => advance(3)} />}
           {current === 5 && tenant && <StepWeek tenant={tenant} onDone={() => advance(5)} />}
-          {(current === 4 || current === 6) && (
-            <div className="rounded-xl border border-dashed bg-card p-10 text-center">
-              <h2 className="font-display text-2xl text-foreground">{WIZARD_STEPS[current - 1]?.title}</h2>
-              <p className="mx-auto mt-3 max-w-md text-muted-foreground">
-                Questa schermata non è ancora pronta. Puoi proseguire e tornarci più avanti: nulla di quanto configurato va perso.
-              </p>
-              {current === 4 && <Button className="mt-6" onClick={() => advance(4)}>Prosegui al passo 5</Button>}
-              {current === 6 && (reached > 6
-                ? <p className="mt-6 font-medium text-primary">Configurazione completata. Potrai tornare su ogni passo in qualsiasi momento.</p>
-                : <Button className="mt-6" onClick={() => advance(6)}>Completa la configurazione</Button>)}
+          {current === 4 && tenant && <StepContracts tenant={tenant} onDone={() => advance(4)} />}
+          {current === 6 && tenant && (
+            <div className="space-y-6">
+              <PeopleManager tenantId={tenant.id} vacationStartMonth={tenant.vacation_year_start_month} />
+              <div className="flex flex-wrap items-center justify-end gap-3">
+                {reached > 6 && <span className="font-medium text-primary">Configurazione completata.</span>}
+                {reached > 6
+                  ? <Button asChild><Link to="/persone">Vai all'anagrafica</Link></Button>
+                  : <Button onClick={() => advance(6)}>Completa la configurazione</Button>}
+              </div>
             </div>
           )}
         </section>
