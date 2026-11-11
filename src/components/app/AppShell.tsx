@@ -23,7 +23,7 @@ export function AppShell({ title, children }: { title: string; children: (t: Ten
   const [open, setOpen] = useState(false);
   useEffect(() => { if (!loading && !user) navigate({ to: "/auth" }); }, [loading, user, navigate]);
   const t = useQuery({
-    queryKey: ["tenant", user?.id], enabled: !!user,
+    queryKey: ["tenant", user?.id], enabled: !!user, staleTime: 5 * 60_000,
     queryFn: async () => ((await must(supabase.from("tenants").select("id,name,timezone,vacation_year_start_month,setup_step").order("created_at").limit(1)))[0] ?? null) as Tenant | null,
   });
   if (!t.data) return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Caricamento…</div>;

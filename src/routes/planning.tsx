@@ -155,7 +155,10 @@ function Planning({ tenant }: { tenant: Tenant }) {
     const shifts = cur.map(toA).map((s, i) => (locked(cur[i]!.roles?.departments?.work_group_id) && !s.employee_id ? { ...s, role_id: "__locked" } : s));
     const history = prev.map((s) => ({ ...toA(s), weekday: daysBetween(wk, s.service_date) - 1 })).filter((s) => s.employee_id);
     const res = autoAssign(shifts, cands, withDefaults(locRow.schedule_rules), history);
-    for (const [sid, eid] of res) await must(supabase.from("shifts").update({ employee_id: eid }).eq("id", sid));
+    if (res.size) {
+      const { error } = await supabase.rpc("batch_assign_shifts", { p_assignments: [...res].map(([id, employee_id]) => ({ id, employee_id })) });
+      if (error) throw new Error(error.message);
+    }
     return res.size;
   };
   const autoFill = () => run(async () => {
