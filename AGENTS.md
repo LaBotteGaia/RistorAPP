@@ -36,3 +36,4 @@ use the editor.
 - Wizard presets live in `src/lib/presets.ts`; each wizard step writes directly to the database so the wizard can resume anywhere.
 - Location templates are stored as a JSON snapshot per tenant and applied additively (only missing departments/windows are created). Why: reuse across locations without overwriting existing setup.
 - Calendar rotation rules are a per-location `locations.schedule_rules` JSON merged with defaults in `src/lib/autoassign.ts`; assignment stays a pure function tested in autoassign.test.ts. Why: rules differ per restaurant and must be testable without the database.
+- Employee roles carry a level (1 principale, 2 supporto, 3 estrema necessità); level-3 roles are used by autoassign only when no one else can cover. Key-role evenings are scheduled first and split in proportion to contract hours. Why: fair rotation and late re-entry after closing.
