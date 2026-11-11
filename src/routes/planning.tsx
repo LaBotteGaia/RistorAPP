@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { must } from "@/lib/db";
 import { WEEKDAYS, vacationYear } from "@/lib/presets";
 import { addDays, daysBetween, mondayOf } from "@/lib/week";
-import { autoAssign, withDefaults, type ACand, type AShift } from "@/lib/autoassign";
+import { autoAssign, eveningOverLimit, withDefaults, type ACand, type AShift } from "@/lib/autoassign";
 import { AppShell } from "@/components/app/AppShell";
 import { LocationTabs, useLocations } from "@/components/wizard/LocationTabs";
 import { Button } from "@/components/ui/button";
@@ -48,19 +48,20 @@ function Planning({ tenant }: { tenant: Tenant }) {
   const q = useQuery({
     queryKey: key, enabled: !!loc,
     queryFn: async () => {
-      const [shifts, emps, er, el, weeks, wgs, roles, wins, areas] = await Promise.all([
+      const [shifts, emps, er, el, weeks, wgs, roles, wins, areas, locRow] = await Promise.all([
         must(supabase.from("shifts").select("id,service_window_id,role_id,employee_id,service_date,starts_at,ends_at,status,roles(name,department_id,sort_order,departments(name,work_group_id)),service_windows(label,code)")
           .eq("location_id", loc!.id).gte("service_date", week).lte("service_date", addDays(week, 6)).neq("status", "cancelled").order("starts_at")),
         must(supabase.from("employees").select("id,full_name").eq("tenant_id", tenant.id).eq("active", true).order("full_name")),
-        must(supabase.from("employee_roles").select("employee_id,role_id").eq("tenant_id", tenant.id)),
+        must(supabase.from("employee_roles").select("employee_id,role_id,is_primary").eq("tenant_id", tenant.id)),
         must(supabase.from("employee_locations").select("employee_id,location_id").eq("location_id", loc!.id)),
         must(supabase.from("schedule_weeks").select("work_group_id,status").eq("tenant_id", tenant.id).eq("week_start", week)),
         must(supabase.from("work_groups").select("id,name").eq("tenant_id", tenant.id).order("sort_order")),
         must(supabase.from("roles").select("id,name,department_id,departments(work_group_id)").eq("location_id", loc!.id).is("archived_at", null).order("sort_order").order("name")),
         must(supabase.from("service_windows").select("id,label").eq("location_id", loc!.id).order("sort_order")),
         must(supabase.from("operational_areas").select("id,department_id").eq("location_id", loc!.id)),
+        must(supabase.from("locations").select("schedule_rules").eq("id", loc!.id).single()),
       ]);
-      return { shifts: shifts as unknown as Shift[], emps: emps as { id: string; full_name: string }[], er: er as { employee_id: string; role_id: string }[],
+      return { shifts: shifts as unknown as Shift[], emps: emps as { id: string; full_name: string }[], er: er as { employee_id: string; role_id: string; is_primary: boolean }[], rules: withDefaults((locRow as { schedule_rules: unknown }).schedule_rules),
         el: el as { employee_id: string }[], weeks: weeks as { work_group_id: string; status: string }[], wgs: wgs as { id: string; name: string }[],
         roles: roles as unknown as { id: string; name: string; department_id: string; departments: { work_group_id: string } | null }[],
         wins: wins as { id: string; label: string }[], areas: areas as { id: string; department_id: string }[] };
@@ -72,6 +73,9 @@ function Planning({ tenant }: { tenant: Tenant }) {
   const confirmed = (wg?: string) => !!d?.weeks.some((w) => w.work_group_id === wg && w.status === "confirmed");
   const groups = d ? d.wgs.filter((g) => d.roles.some((r) => r.departments?.work_group_id === g.id) || d.shifts.some((s) => s.roles?.departments?.work_group_id === g.id)) : [];
   const hasShifts = !!d?.shifts.length;
+  // Turni serali oltre il tetto della persona: evidenziati in tabella e report (non in stampa).
+  const over = d ? eveningOverLimit(d.shifts.map((s) => ({ id: s.id, employee_id: s.employee_id, role_id: s.role_id, window_code: s.service_windows?.code ?? null, start: Date.parse(s.starts_at) })),
+    d.rules, (e) => d.er.filter((x) => x.employee_id === e).map((x) => ({ role_id: x.role_id, primary: x.is_primary }))) : new Set<string>();
   const anyConfirmed = groups.some((g) => confirmed(g.id));
 
   const SHIFT_COLS = "id,service_window_id,role_id,employee_id,service_date,starts_at,ends_at,status,roles(name,department_id,sort_order,departments(name,work_group_id)),service_windows(label,code)";
@@ -272,7 +276,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
                         const eligible = d.emps.filter((e) => d.er.some((x) => x.employee_id === e.id && x.role_id === s.role_id) && d.el.some((x) => x.employee_id === e.id));
                         return (
                           <div key={s.id}>{newWin && <p className={`text-[11px] font-semibold uppercase tracking-wide text-primary ${idx ? "mt-3 border-t border-border pt-2" : ""}`}>{s.service_windows?.label ?? "Senza fascia"}</p>}
-                          <ShiftCard s={s} day={name} eligible={eligible} onAssign={(eid) => change(s, "update", { employee_id: eid })}
+                          <ShiftCard s={s} over={over.has(s.id)} day={name} eligible={eligible} onAssign={(eid) => change(s, "update", { employee_id: eid })}
                             onTimes={(a, b) => setTimes(s, a, b)} onDelete={() => change(s, "delete")} /></div>
                         );
                       })}
@@ -288,7 +292,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
       {d && report && (() => {
         const g = groups.find((x) => x.id === report);
         return (
-          <WeekReport open name={g?.name ?? ""} confirmedWeek={confirmed(report)} wins={d.wins} emps={d.emps}
+          <WeekReport open over={over} name={g?.name ?? ""} confirmedWeek={confirmed(report)} wins={d.wins} emps={d.emps}
             shifts={d.shifts.filter((s) => s.roles?.departments?.work_group_id === report)}
             onClose={() => setReport(null)} onConfirm={() => { confirm(report); setReport(null); }} />
         );
@@ -297,7 +301,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
   );
 }
 
-function WeekReport({ open, name, confirmedWeek, wins, emps, shifts, onClose, onConfirm }: { open: boolean; name: string; confirmedWeek: boolean;
+function WeekReport({ open, over, name, confirmedWeek, wins, emps, shifts, onClose, onConfirm }: { open: boolean; over: Set<string>; name: string; confirmedWeek: boolean;
   wins: { id: string; label: string }[]; emps: { id: string; full_name: string }[]; shifts: Shift[]; onClose: () => void; onConfirm: () => void }) {
   const winIds = [...wins.map((w) => w.id), null];
   const winLabel = (id: string | null) => wins.find((w) => w.id === id)?.label ?? "Senza fascia";
@@ -324,7 +328,8 @@ function WeekReport({ open, name, confirmedWeek, wins, emps, shifts, onClose, on
               {people.map(({ e, list }) => (
                 <tr key={e.id} className="border-b align-top">
                   <td className="py-2 pr-3"><p className="font-medium">{e.full_name}</p>
-                    <p className="text-xs text-muted-foreground">{list.map((s) => `${WEEKDAYS[(new Date(s.service_date + "T12:00:00").getDay() + 6) % 7]?.slice(0, 3)} ${winLabel(s.service_window_id ?? null)} ${t(s.starts_at)}–${t(s.ends_at)}`).join(" · ")}</p></td>
+                    {list.some((s) => over.has(s.id)) && <p className="text-xs font-semibold text-destructive">⚠ Oltre il limite di sere</p>}
+                    <p className="text-xs text-muted-foreground">{list.map((s, i) => <span key={s.id} className={over.has(s.id) ? "font-semibold text-destructive" : undefined}>{i ? " · " : ""}{`${WEEKDAYS[(new Date(s.service_date + "T12:00:00").getDay() + 6) % 7]?.slice(0, 3)} ${winLabel(s.service_window_id ?? null)} ${t(s.starts_at)}–${t(s.ends_at)}`}{over.has(s.id) ? " ⚠" : ""}</span>)}</p></td>
                   {usedWins.map((id) => <td key={id ?? "none"} className="px-2 text-center">{list.filter((s) => (s.service_window_id ?? null) === id).length || "—"}</td>)}
                   <td className="px-2 text-center font-semibold">{list.length}</td>
                   <td className="px-2 text-right font-semibold">{hrs(list.reduce((a, s) => a + mins(s), 0))}</td>
@@ -345,11 +350,11 @@ function WeekReport({ open, name, confirmedWeek, wins, emps, shifts, onClose, on
 
 function fmtDay(iso: string) { return new Date(iso + "T12:00:00").toLocaleDateString("it-IT", { day: "numeric", month: "short" }); }
 
-function ShiftCard({ s, day, eligible, onAssign, onTimes, onDelete }: { s: Shift; day: string; eligible: { id: string; full_name: string }[];
+function ShiftCard({ s, over, day, eligible, onAssign, onTimes, onDelete }: { s: Shift; over?: boolean; day: string; eligible: { id: string; full_name: string }[];
   onAssign: (eid: string | null) => void; onTimes: (a: string, b: string) => void; onDelete: () => void }) {
   const [edit, setEdit] = useState(false);
   return (
-    <div className={cn("rounded-md border p-2.5 text-sm", s.employee_id ? "bg-background" : "border-destructive/50 bg-destructive/5", edit && "ring-2 ring-primary")}>
+    <div className={cn("rounded-md border p-2.5 text-sm", s.employee_id ? "bg-background" : "border-destructive/50 bg-destructive/5", over && "border-2 border-destructive bg-destructive/10", edit && "ring-2 ring-primary")}>
       <div className="flex items-center justify-between gap-1">
         {edit ? <TimeRange key={s.starts_at + s.ends_at} start={hhmm(s.starts_at)} end={hhmm(s.ends_at)} onSave={onTimes} />
           : <span className="font-semibold text-foreground">{hhmm(s.starts_at)}–{hhmm(s.ends_at)}</span>}
@@ -358,6 +363,7 @@ function ShiftCard({ s, day, eligible, onAssign, onTimes, onDelete }: { s: Shift
         </button>
       </div>
       <p className="mt-0.5 text-xs text-muted-foreground">{s.service_windows?.label} · {s.roles?.name}</p>
+      {over && <p className="mt-0.5 text-xs font-semibold text-destructive" title="La persona supera il limite di sere a settimana: usato solo perché nessun altro era disponibile">⚠ Oltre limite sere</p>}
       <select aria-label={`Persona ${s.roles?.name} ${day}`} className="mt-1.5 h-8 w-full rounded border bg-card px-1.5 text-sm" value={s.employee_id ?? ""}
         onChange={(e) => onAssign(e.target.value || null)}>
         <option value="">— libero —</option>

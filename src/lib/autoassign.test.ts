@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoAssign, DEFAULT_RULES, eveningCapacityNeed, type ACand, type AShift } from "./autoassign";
+import { autoAssign, eveningOverLimit, DEFAULT_RULES, eveningCapacityNeed, type ACand, type AShift } from "./autoassign";
 
 const H = 3600000;
 const sh = (id: string, weekday: number, code: string, startH: number, endH: number, role = "cam"): AShift =>
@@ -87,7 +87,19 @@ describe("regole di rotazione", () => {
   it("figura chiave: massimo 3 sere a settimana", () => {
     const eves = [0, 1, 2, 3, 4].map((d) => sh(`e${d}`, d, "cena", 19, 23, "chef"));
     const r = autoAssign(eves, [chef("a", true)], { ...off, keyRoles: { chef: { maxEvenings: 3 } } });
-    expect(r.size).toBe(3);
+    // nessuna riserva: le sere oltre il tetto sono coperte solo come caso limite, e risultano evidenziate
+    expect(r.size).toBe(5);
+    const assigned = eves.map((e) => ({ ...e, employee_id: r.get(e.id) ?? null }));
+    expect(eveningOverLimit(assigned, { ...off, keyRoles: { chef: { maxEvenings: 3 } } }, () => [{ role_id: "chef", primary: true }]).size).toBe(2);
+  });
+  it("il tetto della mansione principale vale anche sulle sere in mansione secondaria", () => {
+    const rules = { ...off, keyRoles: { resp: { maxEvenings: 3 }, cam: { maxEvenings: 5 } } };
+    const resp = [0, 1, 2].map((d) => sh(`r${d}`, d, "cena", 19, 23, "resp"));
+    const cam = sh("c6", 6, "cena", 19, 23, "cam");
+    const stefano = cand("stefano", { roles: [{ role_id: "resp", primary: true }, { role_id: "cam", primary: false }] });
+    const other = cand("altro", { roles: [{ role_id: "cam", primary: true }] });
+    const r = autoAssign([...resp, cam], [stefano, other], rules);
+    expect(r.get("c6")).toBe("altro");
   });
   it("oltre il tetto serale subentra la riserva", () => {
     const eves = [0, 1, 2, 3].map((d) => sh(`e${d}`, d, "cena", 19, 23, "chef"));
