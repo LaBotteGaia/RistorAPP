@@ -47,14 +47,14 @@ function Planning({ tenant }: { tenant: Tenant }) {
     queryKey: key, enabled: !!loc,
     queryFn: async () => {
       const [shifts, emps, er, el, weeks, wgs, roles, wins, areas] = await Promise.all([
-        must(supabase.from("shifts").select("id,role_id,employee_id,service_date,starts_at,ends_at,status,roles(name,department_id,departments(name,work_group_id)),service_windows(label,code)")
+        must(supabase.from("shifts").select("id,role_id,employee_id,service_date,starts_at,ends_at,status,roles(name,department_id,sort_order,departments(name,work_group_id)),service_windows(label,code)")
           .eq("location_id", loc!.id).gte("service_date", week).lte("service_date", addDays(week, 6)).neq("status", "cancelled").order("starts_at")),
         must(supabase.from("employees").select("id,full_name").eq("tenant_id", tenant.id).eq("active", true).order("full_name")),
         must(supabase.from("employee_roles").select("employee_id,role_id").eq("tenant_id", tenant.id)),
         must(supabase.from("employee_locations").select("employee_id,location_id").eq("location_id", loc!.id)),
         must(supabase.from("schedule_weeks").select("work_group_id,status").eq("tenant_id", tenant.id).eq("week_start", week)),
         must(supabase.from("work_groups").select("id,name").eq("tenant_id", tenant.id).order("sort_order")),
-        must(supabase.from("roles").select("id,name,department_id,departments(work_group_id)").eq("location_id", loc!.id).is("archived_at", null).order("name")),
+        must(supabase.from("roles").select("id,name,department_id,departments(work_group_id)").eq("location_id", loc!.id).is("archived_at", null).order("sort_order").order("name")),
         must(supabase.from("service_windows").select("id,label").eq("location_id", loc!.id).order("sort_order")),
         must(supabase.from("operational_areas").select("id,department_id").eq("location_id", loc!.id)),
       ]);
@@ -72,7 +72,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
   const hasShifts = !!d?.shifts.length;
   const anyConfirmed = groups.some((g) => confirmed(g.id));
 
-  const SHIFT_COLS = "id,role_id,employee_id,service_date,starts_at,ends_at,status,roles(name,department_id,departments(name,work_group_id)),service_windows(label,code)";
+  const SHIFT_COLS = "id,role_id,employee_id,service_date,starts_at,ends_at,status,roles(name,department_id,sort_order,departments(name,work_group_id)),service_windows(label,code)";
   const loadShifts = async (from: string) => must(supabase.from("shifts").select(SHIFT_COLS)
     .eq("location_id", loc!.id).gte("service_date", from).lte("service_date", addDays(from, 6)).neq("status", "cancelled").order("starts_at")) as unknown as Promise<Shift[]>;
 

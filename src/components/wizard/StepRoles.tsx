@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -43,7 +44,7 @@ function LocationRoles({ tenantId, loc }: { tenantId: string; loc: Loc }) {
       const versionId = await latestVersionId(loc.id);
       const [depts, roles, offs] = await Promise.all([
         must(supabase.from("departments").select("id,name,work_groups(code)").eq("location_id", loc.id)),
-        must(supabase.from("roles").select("id,department_id,code,name,is_critical,is_heavy").eq("location_id", loc.id).is("archived_at", null).order("name")),
+        must(supabase.from("roles").select("id,department_id,code,name,is_critical,is_heavy,sort_order").eq("location_id", loc.id).is("archived_at", null).order("sort_order").order("name")),
         must(supabase.from("role_offsets").select("id,role_id,end_offset_min,start_offset_min").eq("config_version_id", versionId).is("area_id", null)),
       ]);
       return { versionId, depts: depts as unknown as Dept[], roles: roles as Role[], offs: offs as Off[] };
@@ -60,8 +61,13 @@ function LocationRoles({ tenantId, loc }: { tenantId: string; loc: Loc }) {
     else await must(supabase.from("role_offsets").insert({ tenant_id: tenantId, location_id: loc.id, config_version_id: versionId, role_id: roleId, end_offset_min: 0, ...patch }));
   }
   async function addRole(deptId: string, code: string, name: string, offset: number, start: number, critical = false, heavy = false) {
-    const r = await must(supabase.from("roles").insert({ tenant_id: tenantId, location_id: loc.id, department_id: deptId, code, name, is_critical: critical, is_heavy: heavy }).select("id").single());
+    const r = await must(supabase.from("roles").insert({ tenant_id: tenantId, location_id: loc.id, department_id: deptId, code, name, is_critical: critical, is_heavy: heavy, sort_order: (roles.filter((x) => x.department_id === deptId).length + 1) * 10 }).select("id").single());
     await setOffset(r.id, { end_offset_min: offset, start_offset_min: start });
+  }
+
+  async function reorder(list: Role[], from: number, to: number) {
+    const next = [...list]; const [m] = next.splice(from, 1); next.splice(to, 0, m!);
+    await Promise.all(next.map((r, i) => must(supabase.from("roles").update({ sort_order: (i + 1) * 10 }).eq("id", r.id))));
   }
 
   return (
@@ -77,8 +83,15 @@ function LocationRoles({ tenantId, loc }: { tenantId: string; loc: Loc }) {
               </Button>
             )}
             <div className="space-y-3">
-              {list.map((r) => (
-                <RoleRow key={r.id} role={r} offset={offs.find((o) => o.role_id === r.id)?.end_offset_min ?? 0} start={offs.find((o) => o.role_id === r.id)?.start_offset_min ?? 0} run={run} setOffset={setOffset} />
+              {list.length > 1 && <p className="text-xs text-muted-foreground">Usa le frecce per scegliere l'ordine in cui le mansioni compaiono in planning, stampe e report.</p>}
+              {list.map((r, i) => (
+                <div key={r.id} className="flex items-stretch gap-2">
+                <div className="flex flex-col justify-center gap-1">
+                  <Button variant="ghost" size="icon" className="h-7 w-7" disabled={i === 0} aria-label={`Sposta su ${r.name}`} onClick={() => run(() => reorder(list, i, i - 1))}><ChevronUp className="h-4 w-4" /></Button>
+                  <Button variant="ghost" size="icon" className="h-7 w-7" disabled={i === list.length - 1} aria-label={`Sposta giù ${r.name}`} onClick={() => run(() => reorder(list, i, i + 1))}><ChevronDown className="h-4 w-4" /></Button>
+                </div>
+                <div className="flex-1"><RoleRow role={r} offset={offs.find((o) => o.role_id === r.id)?.end_offset_min ?? 0} start={offs.find((o) => o.role_id === r.id)?.start_offset_min ?? 0} run={run} setOffset={setOffset} /></div>
+                </div>
               ))}
             </div>
             <NewRole onAdd={(name) => run(() => addRole(d.id, slugify(name), name, 0, 0))} />

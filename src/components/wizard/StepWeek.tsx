@@ -44,7 +44,7 @@ function LocationWeek({ tenantId, loc }: { tenantId: string; loc: Loc }) {
       const versionId = await latestVersionId(loc.id);
       const [depts, roles, slots, closures, wins] = await Promise.all([
         must(supabase.from("departments").select("id,name").eq("location_id", loc.id).order("name")),
-        must(supabase.from("roles").select("id,department_id,name").eq("location_id", loc.id).is("archived_at", null).order("name")),
+        must(supabase.from("roles").select("id,department_id,name").eq("location_id", loc.id).is("archived_at", null).order("sort_order").order("name")),
         must(supabase.from("department_day_slots").select("id,department_id,weekday,start_time,end_time,headcount,role_id,service_window_id").eq("config_version_id", versionId).order("start_time")),
         must(supabase.from("department_day_closures").select("department_id,weekday").eq("config_version_id", versionId)),
         must(supabase.from("service_windows").select("id,label,code").eq("location_id", loc.id).order("sort_order")),
