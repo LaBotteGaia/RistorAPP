@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { must } from "@/lib/db";
 import { WEEKDAYS, vacationYear } from "@/lib/presets";
 import { addDays, daysBetween, mondayOf } from "@/lib/week";
-import { autoAssign, eveningOverLimit, withDefaults, type ACand, type AShift } from "@/lib/autoassign";
+import { autoAssign, FLEXIBLE_KINDS, eveningOverLimit, withDefaults, type ACand, type AShift } from "@/lib/autoassign";
 import { AppShell } from "@/components/app/AppShell";
 import { LocationTabs, useLocations } from "@/components/wizard/LocationTabs";
 import { Button } from "@/components/ui/button";
