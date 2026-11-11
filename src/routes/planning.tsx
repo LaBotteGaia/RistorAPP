@@ -1,8 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ChevronLeft, ChevronRight, Lock, Sparkles, Trash2, Wand2 } from "lucide-react";
+import { CalendarRange, ChevronLeft, ChevronRight, Lock, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { must } from "@/lib/db";
 import { WEEKDAYS, vacationYear } from "@/lib/presets";
@@ -70,25 +70,40 @@ function Planning({ tenant }: { tenant: Tenant }) {
   const loadShifts = async (from: string) => must(supabase.from("shifts").select(SHIFT_COLS)
     .eq("location_id", loc!.id).gte("service_date", from).lte("service_date", addDays(from, 6)).neq("status", "cancelled").order("starts_at")) as unknown as Promise<Shift[]>;
 
-  /** Prima settimana da lunedì prossimo che non ha ancora turni. */
-  const nextFreeWeek = async () => {
-    let wk = addDays(mondayOf(new Date()), 7);
-    for (let i = 0; i < 52; i++, wk = addDays(wk, 7)) {
-      const { count, error } = await supabase.from("shifts").select("id", { count: "exact", head: true }).eq("location_id", loc!.id).gte("service_date", wk).lte("service_date", addDays(wk, 6));
-      if (error) throw new Error(error.message);
-      if (!count) return wk;
-    }
-    throw new Error("Nessuna settimana libera nei prossimi 12 mesi");
-  };
-
-  const generate = () => run(async () => {
-    const wk = await nextFreeWeek();
+  /** Rigenera una settimana dalla settimana tipo: sostituisce le bozze dei gruppi non confermati e riassegna le persone. */
+  const genWeek = async (wk: string) => {
     const { data, error } = await supabase.rpc("generate_week", { p_location: loc!.id, p_week_start: wk });
     if (error) throw new Error(error.message);
-    setWeek(wk);
     const n = await assign(wk);
-    toast.success(`Settimana dal ${fmtDay(wk)}: ${data} turni creati, ${n} assegnati a rotazione`);
-  });
+    return { created: (data as number) ?? 0, assigned: n };
+  };
+  const generate = () => {
+    if (d && d.shifts.some((s) => !confirmed(s.roles?.departments?.work_group_id)) &&
+      !window.confirm("I turni in bozza di questa settimana verranno ricreati dalla settimana tipo. Le settimane confermate non cambiano. Continuare?")) return;
+    run(async () => {
+      const r = await genWeek(week);
+      toast.success(`Settimana dal ${fmtDay(week)}: ${r.created} turni creati, ${r.assigned} assegnati`);
+    });
+  };
+  const [rangeFrom, setRangeFrom] = useState(() => addDays(mondayOf(new Date()), 7));
+  const [rangeTo, setRangeTo] = useState(() => addDays(mondayOf(new Date()), 28));
+  const [busy, setBusy] = useState("");
+  const generateRange = () => {
+    const from = mondayOf(new Date(rangeFrom + "T12:00:00")), to = mondayOf(new Date(rangeTo + "T12:00:00"));
+    if (to < from) { toast.error("La data finale viene prima di quella iniziale"); return; }
+    const weeks: string[] = []; for (let w = from; w <= to; w = addDays(w, 7)) weeks.push(w);
+    if (weeks.length > 26) { toast.error("Massimo 26 settimane alla volta"); return; }
+    if (!window.confirm(`Genero ${weeks.length} settimane (${fmtDay(from)} – ${fmtDay(addDays(to, 6))}). Le bozze esistenti verranno ricreate, le settimane confermate restano invariate. Continuare?`)) return;
+    run(async () => {
+      let c = 0, a = 0;
+      try {
+        // in ordine: ogni settimana usa la precedente come storia per la rotazione
+        for (const [i, w] of weeks.entries()) { setBusy(`Settimana ${i + 1} di ${weeks.length}…`); const r = await genWeek(w); c += r.created; a += r.assigned; }
+      } finally { setBusy(""); }
+      setWeek(from);
+      toast.success(`${weeks.length} settimane generate: ${c} turni, ${a} assegnati`);
+    });
+  };
 
   /** Assegna i turni liberi della settimana wk applicando le regole del locale. Restituisce quanti ne ha assegnati. */
   const assign = async (wk: string): Promise<number> => {
@@ -164,9 +179,18 @@ function Planning({ tenant }: { tenant: Tenant }) {
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-4">
-        <Button onClick={generate} disabled={!loc}><Sparkles className="mr-2 h-4 w-4" />Genera la prossima settimana</Button>
+        <Button onClick={generate} disabled={!loc}><Sparkles className="mr-2 h-4 w-4" />Genera questa settimana ({fmtDay(week)} – {fmtDay(addDays(week, 6))})</Button>
         <Button variant="secondary" onClick={autoFill} disabled={!d || groups.length === 0}><Wand2 className="mr-2 h-4 w-4" />Assegna persone automaticamente</Button>
-        <p className="w-full text-sm text-muted-foreground">"Genera" crea la prima settimana ancora vuota da lunedì prossimo, copiando la settimana tipo, e assegna le persone a rotazione con le regole del locale (Configurazione → Struttura operativa), oltre a mansioni, preferenze, ore da contratto e ferie.</p>
+        <p className="w-full text-sm text-muted-foreground">"Genera" ricrea la settimana mostrata in alto dalla settimana tipo aggiornata e assegna le persone a rotazione con le regole del locale, mansioni, preferenze, ore da contratto e ferie approvate. Le settimane già confermate non vengono toccate.</p>
+      </div>
+      <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4">
+        <div className="w-full">
+          <h2 className="font-display text-lg text-foreground">Genera più settimane</h2>
+          <p className="text-sm text-muted-foreground">Prima inserisci e approva ferie e permessi programmati in <Link to="/ferie" className="font-medium text-primary underline">Ferie e permessi</Link>: le persone assenti non verranno messe in turno.</p>
+        </div>
+        <label className="text-sm">Dalla settimana del<input type="date" className="mt-1 block h-9 rounded-md border bg-background px-2" value={rangeFrom} onChange={(e) => setRangeFrom(e.target.value)} /></label>
+        <label className="text-sm">Alla settimana del<input type="date" className="mt-1 block h-9 rounded-md border bg-background px-2" value={rangeTo} onChange={(e) => setRangeTo(e.target.value)} /></label>
+        <Button variant="secondary" onClick={generateRange} disabled={!loc || !!busy}><CalendarRange className="mr-2 h-4 w-4" />{busy || "Genera intervallo"}</Button>
       </div>
       {anyConfirmed && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/40 bg-accent/40 p-4 text-sm">
