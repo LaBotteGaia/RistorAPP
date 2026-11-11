@@ -107,6 +107,21 @@ describe("regole di rotazione", () => {
     const r = autoAssign([...resp, cam], [stefano, other], rules);
     expect(r.get("c6")).toBe("altro");
   });
+  it("non usa un secondo responsabile come cameriere se il responsabile è già in turno", () => {
+    const rules = { ...off, keyRoles: { resp: { maxEvenings: 3 } } };
+    const carlo = cand("carlo", { roles: [{ role_id: "resp", primary: true }, { role_id: "cam", primary: false }], weeklyLimitMin: 50 * 60 });
+    const stefano = cand("stefano", { roles: [{ role_id: "resp", primary: true }] });
+    const cam = cand("cam1", { roles: [{ role_id: "cam", primary: true }], weeklyLimitMin: 20 * 60 });
+    const r = autoAssign([sh("r", 4, "pranzo", 11, 15, "resp"), sh("c", 4, "pranzo", 11, 15, "cam")], [stefano, carlo, cam], rules);
+    expect(r.get("c")).toBe("cam1");
+  });
+  it("il cameriere di ruolo vince anche se ha fatto lo stesso turno la settimana prima", () => {
+    const prev = { ...sh("h", -3, "pranzo", 11, 15), employee_id: "cam1" };
+    const r = autoAssign([sh("c", 4, "pranzo", 11, 15, "cam")],
+      [cand("cam1", { roles: [{ role_id: "cam", primary: true }] }), cand("x", { roles: [{ role_id: "resp", primary: true }, { role_id: "cam", primary: false }], weeklyLimitMin: 50 * 60 })],
+      { ...DEFAULT_RULES, keyRoles: { resp: { maxEvenings: 3 } } }, [prev]);
+    expect(r.get("c")).toBe("cam1");
+  });
   it("oltre il tetto serale subentra la riserva", () => {
     const eves = [0, 1, 2, 3].map((d) => sh(`e${d}`, d, "cena", 19, 23, "chef"));
     const r = autoAssign(eves, [chef("a", true), chef("b", false)], { ...off, keyRoles: { chef: { maxEvenings: 3 } } });
