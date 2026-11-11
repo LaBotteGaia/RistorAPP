@@ -265,7 +265,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
                     <div className="mt-2 space-y-2">
                       {list.length === 0 && <p className="text-xs text-muted-foreground">—</p>}
                       {list.map((s, idx) => {
-                        const newWin = idx === 0 || list[idx - 1].service_window_id !== s.service_window_id;
+                        const newWin = idx === 0 || list[idx - 1]?.service_window_id !== s.service_window_id;
                         const eligible = d.emps.filter((e) => d.er.some((x) => x.employee_id === e.id && x.role_id === s.role_id) && d.el.some((x) => x.employee_id === e.id));
                         return (
                           <div key={s.id}>{newWin && <p className={`text-[11px] font-semibold uppercase tracking-wide text-primary ${idx ? "mt-3 border-t border-border pt-2" : ""}`}>{s.service_windows?.label ?? "Senza fascia"}</p>}
