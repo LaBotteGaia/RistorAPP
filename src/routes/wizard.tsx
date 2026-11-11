@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { StepGroup } from "@/components/wizard/StepGroup";
 import { StepStructure } from "@/components/wizard/StepStructure";
 import { StepRoles } from "@/components/wizard/StepRoles";
+import { StepWeek } from "@/components/wizard/StepWeek";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/wizard")({
@@ -93,7 +94,8 @@ function WizardPage() {
           {current === 1 && <StepGroup tenant={tenant} onDone={() => advance(1)} />}
           {current === 2 && tenant && <StepStructure tenant={tenant} onDone={() => advance(2)} />}
           {current === 3 && tenant && <StepRoles tenant={tenant} onDone={() => advance(3)} />}
-          {current >= 4 && (
+          {current === 5 && tenant && <StepWeek tenant={tenant} onDone={() => advance(5)} />}
+          {(current === 4 || current === 6) && (
             <div className="rounded-xl border border-dashed bg-card p-10 text-center">
               <h2 className="font-display text-2xl text-foreground">{WIZARD_STEPS[current - 1]?.title}</h2>
               <p className="mx-auto mt-3 max-w-md text-muted-foreground">

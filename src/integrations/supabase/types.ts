@@ -110,6 +110,117 @@ export type Database = {
           },
         ]
       }
+      department_day_closures: {
+        Row: {
+          config_version_id: string
+          department_id: string
+          location_id: string
+          tenant_id: string
+          weekday: number
+        }
+        Insert: {
+          config_version_id: string
+          department_id: string
+          location_id: string
+          tenant_id: string
+          weekday: number
+        }
+        Update: {
+          config_version_id?: string
+          department_id?: string
+          location_id?: string
+          tenant_id?: string
+          weekday?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "department_day_closures_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "department_day_closures_tenant_id_location_id_config_versi_fkey"
+            columns: ["tenant_id", "location_id", "config_version_id"]
+            isOneToOne: false
+            referencedRelation: "location_config_versions"
+            referencedColumns: ["tenant_id", "location_id", "id"]
+          },
+          {
+            foreignKeyName: "department_day_closures_tenant_id_location_id_config_versi_fkey"
+            columns: ["tenant_id", "location_id", "config_version_id"]
+            isOneToOne: false
+            referencedRelation: "v_effective_offsets"
+            referencedColumns: ["tenant_id", "location_id", "config_version_id"]
+          },
+        ]
+      }
+      department_day_slots: {
+        Row: {
+          config_version_id: string
+          department_id: string
+          headcount: number
+          id: string
+          location_id: string
+          role_id: string | null
+          start_time: string
+          tenant_id: string
+          weekday: number
+        }
+        Insert: {
+          config_version_id: string
+          department_id: string
+          headcount?: number
+          id?: string
+          location_id: string
+          role_id?: string | null
+          start_time: string
+          tenant_id: string
+          weekday: number
+        }
+        Update: {
+          config_version_id?: string
+          department_id?: string
+          headcount?: number
+          id?: string
+          location_id?: string
+          role_id?: string | null
+          start_time?: string
+          tenant_id?: string
+          weekday?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "department_day_slots_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "department_day_slots_tenant_id_location_id_config_version__fkey"
+            columns: ["tenant_id", "location_id", "config_version_id"]
+            isOneToOne: false
+            referencedRelation: "location_config_versions"
+            referencedColumns: ["tenant_id", "location_id", "id"]
+          },
+          {
+            foreignKeyName: "department_day_slots_tenant_id_location_id_config_version__fkey"
+            columns: ["tenant_id", "location_id", "config_version_id"]
+            isOneToOne: false
+            referencedRelation: "v_effective_offsets"
+            referencedColumns: ["tenant_id", "location_id", "config_version_id"]
+          },
+          {
+            foreignKeyName: "department_day_slots_tenant_id_location_id_role_id_fkey"
+            columns: ["tenant_id", "location_id", "role_id"]
+            isOneToOne: false
+            referencedRelation: "roles"
+            referencedColumns: ["tenant_id", "location_id", "id"]
+          },
+        ]
+      }
       departments: {
         Row: {
           id: string
@@ -583,6 +694,7 @@ export type Database = {
           id: string
           location_id: string
           role_id: string
+          start_offset_min: number
           tenant_id: string
         }
         Insert: {
@@ -592,6 +704,7 @@ export type Database = {
           id?: string
           location_id: string
           role_id: string
+          start_offset_min?: number
           tenant_id: string
         }
         Update: {
@@ -601,6 +714,7 @@ export type Database = {
           id?: string
           location_id?: string
           role_id?: string
+          start_offset_min?: number
           tenant_id?: string
         }
         Relationships: [
@@ -1167,6 +1281,7 @@ export type Database = {
           end_offset_min: number | null
           location_id: string | null
           role_id: string | null
+          start_offset_min: number | null
           tenant_id: string | null
         }
         Relationships: [
