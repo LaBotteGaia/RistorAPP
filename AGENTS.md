@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Access rules live in the database (RLS + security definer functions), never only in the UI: the lead role must be blocked server-side.
+- Location config (service-window hours, role offsets) is stored per `location_config_versions` row; shifts store concrete instants, so editing config never rewrites past shifts.
+- Edits to shifts in confirmed weeks go through the `apply_shift_change` RPC, which sets the required reason; direct updates are rejected by trigger.
+- Wizard presets live in `src/lib/presets.ts`; each wizard step writes directly to the database so the wizard can resume anywhere.
