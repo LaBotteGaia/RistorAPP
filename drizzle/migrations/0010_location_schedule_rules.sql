@@ -1,0 +1,1 @@
+ALTER TABLE public.locations ADD COLUMN IF NOT EXISTS schedule_rules jsonb NOT NULL DEFAULT '{}'::jsonb;
