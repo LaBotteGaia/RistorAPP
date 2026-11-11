@@ -36,6 +36,13 @@
       "when": 1794412059773,
       "tag": "0004_day_slots_window_and_end",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794413324513,
+      "tag": "0005_generate_week",
+      "breakpoints": true
     }
   ]
 }
