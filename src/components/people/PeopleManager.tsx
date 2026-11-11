@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { must } from "@/lib/db";
 import { CONTRACT_KINDS, WEEKDAYS, vacationYear } from "@/lib/presets";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { StepCard } from "@/components/wizard/StepCard";
@@ -25,6 +26,8 @@ const fmtH = (c: number) => (c / 100).toLocaleString("it-IT", { maximumFractionD
 
 export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: string; vacationStartMonth: number }) {
   const qc = useQueryClient();
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [newOpen, setNewOpen] = useState(false);
   const key = ["people", tenantId];
   const year = vacationYear(vacationStartMonth);
   const q = useQuery({
@@ -73,12 +76,33 @@ export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: stri
 
   return (
     <div className="space-y-6">
-      <NewPerson tenantId={tenantId} year={year} cps={d.cps} locs={d.locs} roles={d.roles} run={run} />
+      <div className="flex justify-end"><Button onClick={() => setNewOpen(true)}><Plus className="mr-1 h-4 w-4" />Nuova persona</Button></div>
+      <Dialog open={newOpen} onOpenChange={setNewOpen}><DialogContent className="max-w-3xl"><DialogHeader><DialogTitle className="font-display text-2xl">Nuova persona</DialogTitle></DialogHeader>
+      <NewPerson onDone={() => setNewOpen(false)} tenantId={tenantId} year={year} cps={d.cps} locs={d.locs} roles={d.roles} run={run} /></DialogContent></Dialog>
       {d.emps.length === 0 && <p className="text-muted-foreground">Nessuna persona ancora.</p>}
-      {d.emps.map((e) => {
+      <ul className="divide-y rounded-xl border bg-card shadow-sm">
+        {d.emps.map((x) => {
+          const ct = d.ct.find((c) => c.employee_id === x.id);
+          const pr = d.er.find((r) => r.employee_id === x.id && r.is_primary);
+          const role = d.roles.find((r) => r.id === pr?.role_id);
+          return (
+            <li key={x.id}>
+              <button onClick={() => setOpenId(x.id)} className={cn("flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 text-left hover:bg-muted/50", !x.active && "opacity-60")}>
+                <span className="font-display text-lg text-foreground">{x.full_name}</span>
+                <span className="text-sm text-muted-foreground">{role ? role.name : "Nessuna mansione"}</span>
+                <span className="ml-auto text-sm text-muted-foreground">{CONTRACT_KINDS.find((k) => k.value === ct?.kind)?.label}{ct?.weekly_contract_minutes != null && ` · ${fmtH(ct.weekly_contract_minutes * 100 / 60)} h`}{!x.active && " · non attivo"}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <Dialog open={!!openId} onOpenChange={(o) => !o && setOpenId(null)}>
+        <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+          <DialogHeader><DialogTitle className="font-display text-2xl">Scheda persona</DialogTitle></DialogHeader>
+          {(() => { const e = d.emps.find((x) => x.id === openId); if (!e) return null;
         const bal = (k: string) => d.led.filter((l) => l.employee_id === e.id && l.leave_kind === k).reduce((s, l) => s + l.amount_centihours, 0);
         return (
-          <div key={e.id} className={cn("rounded-xl border bg-card p-5 shadow-sm", !e.active && "opacity-60")}>
+          <div>
             <div className="flex flex-wrap items-center gap-3">
               <NameEdit e={e} onSave={(v) => run(() => must(supabase.from("employees").update({ full_name: v }).eq("id", e.id)))} />
               {(() => { const ct = d.ct.find((x) => x.employee_id === e.id); return ct && (
@@ -96,9 +120,10 @@ export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: stri
               <span className="text-sm text-muted-foreground">Ferie {year}: <b className="text-foreground">{fmtH(bal("ferie"))} h</b> · Permessi: <b className="text-foreground">{fmtH(bal("permesso"))} h</b></span>
               <label className="ml-auto flex items-center gap-2 text-sm">Attivo<Switch checked={e.active} onCheckedChange={(v) => run(() => must(supabase.from("employees").update({ active: v }).eq("id", e.id)))} /></label>
             </div>
-            <Prefs prefs={d.prefs.filter((p) => p.employee_id === e.id)} wins={d.wins}
-              onAdd={(weekday, window_code, pref) => run(() => must(supabase.from("employee_service_prefs").upsert({ tenant_id: tenantId, employee_id: e.id, weekday, window_code, pref })))}
-              onDel={(p) => run(() => must(supabase.from("employee_service_prefs").delete().eq("employee_id", e.id).eq("weekday", p.weekday).eq("window_code", p.window_code)))} />
+            <PrefGrid prefs={d.prefs.filter((p) => p.employee_id === e.id)} wins={d.wins}
+              onSet={(weekday, window_code, pref) => run(() => pref
+                ? must(supabase.from("employee_service_prefs").upsert({ tenant_id: tenantId, employee_id: e.id, weekday, window_code, pref }))
+                : must(supabase.from("employee_service_prefs").delete().eq("employee_id", e.id).eq("weekday", weekday).eq("window_code", window_code)))} />
             <div className="mt-4 space-y-3">
               {d.locs.map((l) => {
                 const inLoc = d.el.some((x) => x.employee_id === e.id && x.location_id === l.id);
@@ -126,7 +151,9 @@ export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: stri
             </div>
           </div>
         );
-      })}
+          })()}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -139,7 +166,7 @@ function pickProfile(cps: CP[], kind: string, weeklyMin: number | null): string 
   return (fit ?? cps[0])?.id ?? "";
 }
 
-function NewPerson({ tenantId, year, cps, locs, roles, run }: { tenantId: string; year: number; cps: CP[]; locs: Loc[]; roles: Role[]; run: (f: () => Promise<unknown>) => Promise<void> }) {
+function NewPerson({ onDone, tenantId, year, cps, locs, roles, run }: { onDone: () => void; tenantId: string; year: number; cps: CP[]; locs: Loc[]; roles: Role[]; run: (f: () => Promise<unknown>) => Promise<void> }) {
   const [name, setName] = useState("");
   const [kind, setKind] = useState<ContractKind>("tempo_pieno");
   const [weekly, setWeekly] = useState("40");
@@ -152,7 +179,7 @@ function NewPerson({ tenantId, year, cps, locs, roles, run }: { tenantId: string
   const field = "flex flex-col gap-1 text-xs font-medium text-muted-foreground";
   const sel = "h-9 rounded-md border bg-background px-2 text-sm text-foreground";
   return (
-    <StepCard title="Nuova persona" hint="Inquadramento e ore sono visibili solo ai manager. Mansioni secondarie e ulteriori si aggiungono poi sulla scheda della persona.">
+    <StepCard title="" hint="Inquadramento e ore sono visibili solo ai manager. Mansioni secondarie e ulteriori si aggiungono poi sulla scheda della persona.">
       <form className="grid gap-3 md:grid-cols-3" onSubmit={(ev) => { ev.preventDefault(); if (!name.trim()) return;
         run(async () => {
           const wm = weekly ? Math.round(Number(weekly.replace(",", ".")) * 60) : null;
@@ -164,7 +191,7 @@ function NewPerson({ tenantId, year, cps, locs, roles, run }: { tenantId: string
           const led = [["ferie", c(ferie)], ["permesso", c(perm)]].filter(([, v]) => (v as number) > 0)
             .map(([k, v]) => ({ tenant_id: tenantId, employee_id: e.id, leave_kind: k as "ferie" | "permesso", vacation_year: year, kind: "carry_over" as const, amount_centihours: v as number, note: "Saldo iniziale" }));
           if (led.length) await must(supabase.from("leave_ledger").insert(led));
-        }); setName(""); setFerie(""); setPerm(""); setRole(""); }}>
+        }); setName(""); setFerie(""); setPerm(""); setRole(""); onDone(); }}>
         <label className={field}>Nome e cognome<Input value={name} onChange={(e) => setName(e.target.value)} /></label>
         <label className={field}>Inquadramento
           <select className={sel} value={kind} onChange={(e) => { const k = e.target.value as ContractKind; setKind(k); if (k === "tempo_pieno") setWeekly("40"); }}>
@@ -213,32 +240,36 @@ function ContractEdit({ ct, onSave }: { ct: Contract; onSave: (kind: string, wm:
   );
 }
 
-function Prefs({ prefs, wins, onAdd, onDel }: { prefs: Pref[]; wins: [string, string][]; onAdd: (d: number, w: string, p: string) => void; onDel: (p: Pref) => void }) {
-  const [day, setDay] = useState(0);
-  const [win, setWin] = useState("*");
-  const [pref, setPref] = useState("never");
-  const label = (w: string) => (w === "*" ? "tutto il giorno" : (wins.find(([c]) => c === w)?.[1] ?? w).toLowerCase());
-  const sel = "h-8 rounded-md border bg-background px-2 text-sm text-foreground";
+const CYCLE: (string | null)[] = [null, "always", "never"];
+function PrefGrid({ prefs, wins, onSet }: { prefs: Pref[]; wins: [string, string][]; onSet: (d: number, w: string, p: string | null) => void }) {
+  const rows: [string, string][] = [["*", "Tutto il giorno"], ...wins];
   return (
     <div className="mt-4 rounded-lg bg-muted/40 p-3">
       <p className="text-sm font-semibold text-foreground">Preferenze di servizio</p>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {prefs.length === 0 && <span className="text-xs text-muted-foreground">Nessuna preferenza.</span>}
-        {[...prefs].sort((a, b) => a.weekday - b.weekday).map((p) => (
-          <span key={p.weekday + p.window_code} className={cn("flex items-center gap-1 rounded-full border px-3 py-1 text-xs", p.pref === "never" ? "border-destructive/50 text-destructive" : "border-primary/50 text-primary")}>
-            {p.pref === "never" ? "Mai" : "Sempre"} {WEEKDAYS[p.weekday]?.toLowerCase()} {label(p.window_code)}
-            <button aria-label="Togli preferenza" onClick={() => onDel(p)}><X className="h-3 w-3" /></button>
-          </span>
-        ))}
-      </div>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <select aria-label="Tipo preferenza" className={sel} value={pref} onChange={(e) => setPref(e.target.value)}><option value="never">Mai</option><option value="always">Sempre presente</option></select>
-        <select aria-label="Giorno" className={sel} value={day} onChange={(e) => setDay(Number(e.target.value))}>{WEEKDAYS.map((w, i) => <option key={w} value={i}>{w}</option>)}</select>
-        <select aria-label="Fascia" className={sel} value={win} onChange={(e) => setWin(e.target.value)}>
-          <option value="*">Tutto il giorno</option>{wins.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
-        </select>
-        <Button size="sm" variant="secondary" onClick={() => onAdd(day, win, pref)}><Plus className="mr-1 h-3.5 w-3.5" />Aggiungi</Button>
-        <Button size="sm" variant="ghost" onClick={() => { onAdd(5, "*", "always"); onAdd(6, "*", "always"); }}>Sempre nel fine settimana</Button>
+      <p className="text-xs text-muted-foreground">Tocca una casella: neutro → preferito → detestato. I turni detestati non vengono mai assegnati in automatico.</p>
+      <div className="mt-2 overflow-x-auto">
+        <table className="w-full border-separate border-spacing-1 text-xs">
+          <thead><tr><th />{WEEKDAYS.map((w) => <th key={w} className="font-semibold text-muted-foreground">{w.slice(0, 3)}</th>)}</tr></thead>
+          <tbody>
+            {rows.map(([code, label]) => (
+              <tr key={code}>
+                <th className="whitespace-nowrap pr-2 text-left font-medium text-foreground">{label}</th>
+                {WEEKDAYS.map((w, i) => {
+                  const cur = prefs.find((p) => p.weekday === i && p.window_code === code)?.pref ?? null;
+                  const next = CYCLE[(CYCLE.indexOf(cur) + 1) % CYCLE.length] ?? null;
+                  return (
+                    <td key={w}>
+                      <button aria-label={`${label} ${w}`} onClick={() => onSet(i, code, next)}
+                        className={cn("h-8 w-full min-w-12 rounded-md border text-[11px]", cur === "always" ? "border-primary bg-primary text-primary-foreground" : cur === "never" ? "border-destructive bg-destructive text-destructive-foreground" : "bg-background text-muted-foreground hover:bg-muted")}>
+                        {cur === "always" ? "Preferito" : cur === "never" ? "Detestato" : "—"}
+                      </button>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );
