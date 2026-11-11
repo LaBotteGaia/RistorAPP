@@ -104,8 +104,7 @@ export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: stri
         return (
           <div>
             <div className="flex flex-wrap items-center gap-3">
-              <NameEdit e={e} onSave={(v) => run(() => must(supabase.from("employees").update({ full_name: v }).eq("id", e.id)))}
-              onMin={(n) => run(() => must(supabase.from("employees").update({ min_shifts_week: n }).eq("id", e.id)))} />
+              <NameEdit e={e} onSave={(v) => run(() => must(supabase.from("employees").update({ full_name: v }).eq("id", e.id)))} />
               {(() => { const ct = d.ct.find((x) => x.employee_id === e.id); return ct && (
                 <ContractEdit ct={ct} onSave={(kind, wm) => run(async () => {
                   await must(supabase.from("employment_contracts").update({ kind: kind as ContractKind, weekly_contract_minutes: wm }).eq("id", ct.id));
@@ -119,8 +118,7 @@ export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: stri
                   </select>
                 </label>); })()}
               <span className="text-sm text-muted-foreground">Ferie {year}: <b className="text-foreground">{fmtH(bal("ferie"))} h</b> · Permessi: <b className="text-foreground">{fmtH(bal("permesso"))} h</b></span>
-              <label className="ml-auto flex items-center gap-2 text-sm">Attivo<Switch checked={e.active} onCheckedChange={(v) => run(() => must(supabase.from("employees").update({ active: v }).eq("id", e.id)))}
-              onMin={(n) => run(() => must(supabase.from("employees").update({ min_shifts_week: n }).eq("id", e.id)))} /></label>
+              <label className="ml-auto flex items-center gap-2 text-sm">Attivo<Switch checked={e.active} onCheckedChange={(v) => run(() => must(supabase.from("employees").update({ active: v }).eq("id", e.id)))} /></label>
             </div>
             <ShiftLimits e={e} wins={d.wins} onSave={(week, byWin) => run(() => must(supabase.from("employees").update({ max_shifts_week: week, max_shifts_by_window: byWin }).eq("id", e.id)))}
               onMin={(n) => run(() => must(supabase.from("employees").update({ min_shifts_week: n }).eq("id", e.id)))} />
@@ -277,10 +275,6 @@ function PrefGrid({ prefs, wins, onSet }: { prefs: Pref[]; wins: [string, string
           </tbody>
         </table>
       </div>
-      <label className="mt-3 flex items-center gap-2 text-sm">Turni minimi a settimana
-        <Input key={`m${e.min_shifts_week}`} type="number" min={0} className="h-8 w-16" defaultValue={e.min_shifts_week ?? ""}
-          onBlur={(x) => { const n = num(x.target.value); if (n !== e.min_shifts_week) onMin(n); }} /></label>
-      <p className="mt-2 text-xs text-muted-foreground">Chi è sotto il minimo ha la precedenza. I massimi si superano solo se nessun altro può coprire il turno.</p>
     </div>
   );
 }
