@@ -1449,6 +1449,7 @@ export type Database = {
         }
         Returns: string
       }
+      batch_assign_shifts: { Args: { p_assignments: Json }; Returns: number }
       can_lead_role: {
         Args: { p_role: string; p_tenant: string }
         Returns: boolean
