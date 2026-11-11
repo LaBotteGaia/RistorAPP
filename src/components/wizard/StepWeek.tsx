@@ -94,7 +94,7 @@ function LocationWeek({ tenantId, loc }: { tenantId: string; loc: Loc }) {
 function prevDay(deptSlots: Slot[], weekday: number): { prevSlots: Slot[]; prevName: string } {
   for (let wd = weekday - 1; wd >= 1; wd--) {
     const list = deptSlots.filter((s) => s.weekday === wd);
-    if (list.length) return { prevSlots: list, prevName: WEEKDAYS[wd - 1].toLowerCase() };
+    if (list.length) return { prevSlots: list, prevName: (WEEKDAYS[wd - 1] ?? "").toLowerCase() };
   }
   return { prevSlots: [], prevName: "" };
 }
