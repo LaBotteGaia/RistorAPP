@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { StepCard } from "@/components/wizard/StepCard";
 import { cn } from "@/lib/utils";
 
-type Emp = { id: string; full_name: string; active: boolean; contract_profile_id: string | null };
+type Emp = { id: string; full_name: string; active: boolean; contract_profile_id: string | null; max_shifts_week: number | null; max_shifts_by_window: Record<string, number> };
 type Loc = { id: string; name: string };
 type Role = { id: string; name: string; location_id: string; departments: { name: string } | null };
 type CP = { id: string; name: string; code: string; max_weekly_minutes: number | null };
@@ -34,7 +34,7 @@ export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: stri
     queryKey: key,
     queryFn: async () => {
       const [emps, locs, roles, cps, el, er, led, ct, prefs, wins] = await Promise.all([
-        must(supabase.from("employees").select("id,full_name,active,contract_profile_id").eq("tenant_id", tenantId).order("full_name")),
+        must(supabase.from("employees").select("id,full_name,active,contract_profile_id,max_shifts_week,max_shifts_by_window").eq("tenant_id", tenantId).order("full_name")),
         must(supabase.from("locations").select("id,name").eq("tenant_id", tenantId).order("created_at")),
         must(supabase.from("roles").select("id,name,location_id,departments(name)").eq("tenant_id", tenantId).is("archived_at", null).order("sort_order").order("name")),
         must(supabase.from("contract_profiles").select("id,name,code,max_weekly_minutes").eq("tenant_id", tenantId).order("name")),
@@ -45,7 +45,7 @@ export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: stri
         must(supabase.from("employee_service_prefs").select("employee_id,weekday,window_code,pref").eq("tenant_id", tenantId)),
         must(supabase.from("service_windows").select("code,label,sort_order").eq("tenant_id", tenantId).order("sort_order")),
       ]);
-      return { emps: emps as Emp[], locs: locs as Loc[], roles: roles as unknown as Role[], cps: cps as CP[], el: el as Link[], er: er as Link[], led: led as Ledger[], ct: ct as Contract[], prefs: prefs as Pref[], wins: [...new Map((wins as { code: string; label: string }[]).map((w) => [w.code, w.label])).entries()] };
+      return { emps: emps as unknown as Emp[], locs: locs as Loc[], roles: roles as unknown as Role[], cps: cps as CP[], el: el as Link[], er: er as Link[], led: led as Ledger[], ct: ct as Contract[], prefs: prefs as Pref[], wins: [...new Map((wins as { code: string; label: string }[]).map((w) => [w.code, w.label])).entries()] };
     },
   });
   const run = async (f: () => Promise<unknown>) => { try { await f(); await qc.invalidateQueries({ queryKey: key }); } catch (e) { toast.error((e as Error).message); } };
@@ -120,6 +120,7 @@ export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: stri
               <span className="text-sm text-muted-foreground">Ferie {year}: <b className="text-foreground">{fmtH(bal("ferie"))} h</b> · Permessi: <b className="text-foreground">{fmtH(bal("permesso"))} h</b></span>
               <label className="ml-auto flex items-center gap-2 text-sm">Attivo<Switch checked={e.active} onCheckedChange={(v) => run(() => must(supabase.from("employees").update({ active: v }).eq("id", e.id)))} /></label>
             </div>
+            <ShiftLimits e={e} wins={d.wins} onSave={(week, byWin) => run(() => must(supabase.from("employees").update({ max_shifts_week: week, max_shifts_by_window: byWin }).eq("id", e.id)))} />
             <PrefGrid prefs={d.prefs.filter((p) => p.employee_id === e.id)} wins={d.wins}
               onSet={(weekday, window_code, pref) => run(() => pref
                 ? must(supabase.from("employee_service_prefs").upsert({ tenant_id: tenantId, employee_id: e.id, weekday, window_code, pref }))
@@ -272,6 +273,31 @@ function PrefGrid({ prefs, wins, onSet }: { prefs: Pref[]; wins: [string, string
             ))}
           </tbody>
         </table>
+      </div>
+    </div>
+  );
+}
+
+function ShiftLimits({ e, wins, onSave }: { e: Emp; wins: [string, string][]; onSave: (week: number | null, byWin: Record<string, number>) => void }) {
+  const num = (v: string) => (v.trim() === "" ? null : Math.max(0, Math.round(Number(v))));
+  const byWin = e.max_shifts_by_window ?? {};
+  const setWin = (code: string, v: string) => {
+    const n = num(v); const next = { ...byWin };
+    if (n == null || Number.isNaN(n)) delete next[code]; else next[code] = n;
+    onSave(e.max_shifts_week, next);
+  };
+  return (
+    <div className="mt-4 rounded-lg border p-3">
+      <p className="text-sm font-semibold">Turni massimi a settimana <span className="font-normal text-muted-foreground">(vuoto = nessun limite)</span></p>
+      <div className="mt-2 flex flex-wrap gap-3">
+        <label className="flex items-center gap-2 text-sm">Totale
+          <Input key={`t${e.max_shifts_week}`} type="number" min={0} className="h-8 w-16" defaultValue={e.max_shifts_week ?? ""}
+            onBlur={(x) => { const n = num(x.target.value); if (n !== e.max_shifts_week) onSave(n, byWin); }} /></label>
+        {wins.map(([code, label]) => (
+          <label key={code} className="flex items-center gap-2 text-sm">{label}
+            <Input key={`${code}${byWin[code]}`} type="number" min={0} className="h-8 w-16" defaultValue={byWin[code] ?? ""}
+              onBlur={(x) => { if (num(x.target.value) !== (byWin[code] ?? null)) setWin(code, x.target.value); }} /></label>
+        ))}
       </div>
     </div>
   );
