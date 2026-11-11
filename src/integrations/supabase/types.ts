@@ -390,6 +390,7 @@ export type Database = {
           max_shifts_by_window: Json
           max_shifts_week: number | null
           min_shifts_week: number | null
+          split_pref: string
           tenant_id: string
           user_id: string | null
         }
@@ -401,6 +402,7 @@ export type Database = {
           max_shifts_by_window?: Json
           max_shifts_week?: number | null
           min_shifts_week?: number | null
+          split_pref?: string
           tenant_id: string
           user_id?: string | null
         }
@@ -412,6 +414,7 @@ export type Database = {
           max_shifts_by_window?: Json
           max_shifts_week?: number | null
           min_shifts_week?: number | null
+          split_pref?: string
           tenant_id?: string
           user_id?: string | null
         }

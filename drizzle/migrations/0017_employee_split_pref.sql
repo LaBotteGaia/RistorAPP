@@ -1,0 +1,1 @@
+ALTER TABLE public.employees ADD COLUMN split_pref text NOT NULL DEFAULT 'neutral' CHECK (split_pref IN ('neutral','single','split'));
