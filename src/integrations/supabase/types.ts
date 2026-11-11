@@ -673,6 +673,7 @@ export type Database = {
       locations: {
         Row: {
           address: string | null
+          ccnl: string
           created_at: string
           day_rollover: string | null
           id: string
@@ -682,6 +683,7 @@ export type Database = {
         }
         Insert: {
           address?: string | null
+          ccnl?: string
           created_at?: string
           day_rollover?: string | null
           id?: string
@@ -691,6 +693,7 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          ccnl?: string
           created_at?: string
           day_rollover?: string | null
           id?: string
@@ -837,6 +840,7 @@ export type Database = {
       }
       roles: {
         Row: {
+          archived_at: string | null
           code: string
           department_id: string
           id: string
@@ -847,6 +851,7 @@ export type Database = {
           tenant_id: string
         }
         Insert: {
+          archived_at?: string | null
           code: string
           department_id: string
           id?: string
@@ -857,6 +862,7 @@ export type Database = {
           tenant_id: string
         }
         Update: {
+          archived_at?: string | null
           code?: string
           department_id?: string
           id?: string
@@ -1433,6 +1439,7 @@ export type Database = {
         Args: { p_name: string; p_timezone?: string; p_vacation_month?: number }
         Returns: string
       }
+      delete_role: { Args: { p_role: string }; Returns: string }
       effective_config_version: {
         Args: { p_location: string; p_service_date: string }
         Returns: string

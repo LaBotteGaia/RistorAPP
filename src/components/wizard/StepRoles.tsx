@@ -43,7 +43,7 @@ function LocationRoles({ tenantId, loc }: { tenantId: string; loc: Loc }) {
       const versionId = await latestVersionId(loc.id);
       const [depts, roles, offs] = await Promise.all([
         must(supabase.from("departments").select("id,name,work_groups(code)").eq("location_id", loc.id)),
-        must(supabase.from("roles").select("id,department_id,code,name,is_critical,is_heavy").eq("location_id", loc.id).order("name")),
+        must(supabase.from("roles").select("id,department_id,code,name,is_critical,is_heavy").eq("location_id", loc.id).is("archived_at", null).order("name")),
         must(supabase.from("role_offsets").select("id,role_id,end_offset_min,start_offset_min").eq("config_version_id", versionId).is("area_id", null)),
       ]);
       return { versionId, depts: depts as unknown as Dept[], roles: roles as Role[], offs: offs as Off[] };
@@ -113,7 +113,7 @@ function RoleRow({ role, offset, start, run, setOffset }: { role: Role; offset: 
         onCheckedChange={(c) => run(() => must(supabase.from("roles").update({ is_critical: c }).eq("id", role.id)))} />Critica</label>
       <label className="flex items-center gap-2 text-sm"><Switch checked={role.is_heavy}
         onCheckedChange={(c) => run(() => must(supabase.from("roles").update({ is_heavy: c }).eq("id", role.id)))} />Pesante</label>
-      <Button variant="ghost" size="icon" aria-label={`Elimina ${role.name}`} onClick={() => run(() => must(supabase.from("roles").delete().eq("id", role.id)))}><X className="h-4 w-4" /></Button>
+      <Button variant="ghost" size="icon" aria-label={`Elimina ${role.name}`} onClick={() => { if (confirm(`Eliminare la mansione ${role.name}? Verrà tolta anche dalle schede delle persone.`)) run(async () => { const { error } = await supabase.rpc("delete_role", { p_role: role.id }); if (error) throw error; }); }}><X className="h-4 w-4" /></Button>
     </div>
   );
 }
