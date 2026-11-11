@@ -2,11 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ChevronLeft, ChevronRight, Lock, Sparkles, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Lock, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { must } from "@/lib/db";
 import { WEEKDAYS, vacationYear } from "@/lib/presets";
-import { addDays, mondayOf } from "@/lib/week";
+import { addDays, daysBetween, mondayOf } from "@/lib/week";
+import { autoAssign, type ACand } from "@/lib/autoassign";
 import { AppShell } from "@/components/app/AppShell";
 import { LocationTabs, useLocations } from "@/components/wizard/LocationTabs";
 import { Button } from "@/components/ui/button";
@@ -28,7 +29,7 @@ export const Route = createFileRoute("/planning")({
 });
 
 type Shift = { id: string; role_id: string; employee_id: string | null; service_date: string; starts_at: string; ends_at: string; status: string;
-  roles: { name: string; departments: { name: string; work_group_id: string } | null } | null; service_windows: { label: string } | null };
+  roles: { name: string; departments: { name: string; work_group_id: string } | null } | null; service_windows: { label: string; code: string } | null };
 type Reason = "ferie" | "permesso" | "malattia" | "altro";
 const REASONS: { v: Reason; l: string }[] = [{ v: "ferie", l: "Ferie" }, { v: "permesso", l: "Permesso" }, { v: "malattia", l: "Malattia" }, { v: "altro", l: "Altro" }];
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
@@ -46,7 +47,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
     queryKey: key, enabled: !!loc,
     queryFn: async () => {
       const [shifts, emps, er, el, weeks, wgs] = await Promise.all([
-        must(supabase.from("shifts").select("id,role_id,employee_id,service_date,starts_at,ends_at,status,roles(name,departments(name,work_group_id)),service_windows(label)")
+        must(supabase.from("shifts").select("id,role_id,employee_id,service_date,starts_at,ends_at,status,roles(name,departments(name,work_group_id)),service_windows(label,code)")
           .eq("location_id", loc!.id).gte("service_date", week).lte("service_date", addDays(week, 6)).neq("status", "cancelled").order("starts_at")),
         must(supabase.from("employees").select("id,full_name").eq("tenant_id", tenant.id).eq("active", true).order("full_name")),
         must(supabase.from("employee_roles").select("employee_id,role_id").eq("tenant_id", tenant.id)),
@@ -69,6 +70,34 @@ function Planning({ tenant }: { tenant: Tenant }) {
     const { data, error } = await supabase.rpc("generate_week", { p_location: loc!.id, p_week_start: week });
     if (error) throw new Error(error.message);
     toast.success(`${data} turni creati dalla settimana tipo`);
+  });
+  const autoFill = () => run(async () => {
+    const free = d!.shifts.filter((s) => !s.employee_id && !confirmed(s.roles?.departments?.work_group_id));
+    if (!free.length) { toast.info("Nessun turno libero da assegnare nelle settimane in bozza"); return; }
+    const from = new Date(week + "T00:00:00Z").toISOString(), to = new Date(addDays(week, 8) + "T00:00:00Z").toISOString();
+    const [er, prefs, cts, emps, cps, leaves] = await Promise.all([
+      must(supabase.from("employee_roles").select("employee_id,role_id,is_primary").eq("tenant_id", tenant.id)),
+      must(supabase.from("employee_service_prefs").select("employee_id,weekday,window_code,pref").eq("tenant_id", tenant.id)),
+      must(supabase.from("employment_contracts").select("employee_id,weekly_contract_minutes,bypass_hour_limits").eq("tenant_id", tenant.id)),
+      must(supabase.from("employees").select("id,contract_profile_id").eq("tenant_id", tenant.id).eq("active", true)),
+      must(supabase.from("contract_profiles").select("id,max_weekly_minutes").eq("tenant_id", tenant.id)),
+      must(supabase.from("leave_requests").select("employee_id,starts_at,ends_at").eq("tenant_id", tenant.id).eq("status", "agreed").lt("starts_at", to).gt("ends_at", from)),
+    ]);
+    const inLoc = new Set(d!.el.map((x) => x.employee_id));
+    const cands: ACand[] = emps.filter((e) => inLoc.has(e.id)).map((e) => {
+      const ct = cts.find((c) => c.employee_id === e.id);
+      const lim = ct?.bypass_hour_limits ? null : ct?.weekly_contract_minutes ?? cps.find((c) => c.id === e.contract_profile_id)?.max_weekly_minutes ?? null;
+      return { id: e.id, weeklyLimitMin: lim,
+        roles: er.filter((x) => x.employee_id === e.id).map((x) => ({ role_id: x.role_id, primary: x.is_primary })),
+        prefs: prefs.filter((x) => x.employee_id === e.id).map((x) => ({ weekday: x.weekday, window_code: x.window_code, pref: x.pref as "never" | "always" })),
+        busy: leaves.filter((x) => x.employee_id === e.id).map((x) => ({ start: Date.parse(x.starts_at), end: Date.parse(x.ends_at) })) };
+    });
+    const res = autoAssign(d!.shifts.map((s) => ({ id: s.id, role_id: s.role_id, employee_id: confirmed(s.roles?.departments?.work_group_id) && !s.employee_id ? "locked" : s.employee_id,
+      weekday: daysBetween(week, s.service_date) - 1, window_code: s.service_windows?.code ?? null, start: Date.parse(s.starts_at), end: Date.parse(s.ends_at) }))
+      .map((s) => (s.employee_id === "locked" ? { ...s, employee_id: null, role_id: "__locked" } : s)), cands);
+    for (const [sid, eid] of res) await must(supabase.from("shifts").update({ employee_id: eid }).eq("id", sid));
+    const left = free.length - res.size;
+    toast.success(`${res.size} turni assegnati${left ? `, ${left} restano liberi` : ""}`);
   });
   const confirm = (wg: string) => run(async () => {
     const ids = d!.shifts.filter((s) => s.roles?.departments?.work_group_id === wg).map((s) => s.id);
@@ -105,7 +134,8 @@ function Planning({ tenant }: { tenant: Tenant }) {
       </div>
       <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-4">
         <Button onClick={generate} disabled={!loc}><Sparkles className="mr-2 h-4 w-4" />Genera dalla settimana tipo</Button>
-        <p className="text-sm text-muted-foreground">Ricrea le bozze dei gruppi non ancora confermati. Le settimane confermate non vengono toccate.</p>
+        <Button variant="secondary" onClick={autoFill} disabled={!d || groups.length === 0}><Wand2 className="mr-2 h-4 w-4" />Assegna persone automaticamente</Button>
+        <p className="w-full text-sm text-muted-foreground">Prima crea i turni dalla settimana tipo, poi riempie quelli liberi delle settimane in bozza rispettando mansioni (prima la principale), preferenze di servizio, ore settimanali da contratto e ferie approvate.</p>
       </div>
       {anyConfirmed && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/40 bg-accent/40 p-4 text-sm">
