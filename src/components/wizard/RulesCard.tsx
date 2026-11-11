@@ -9,7 +9,7 @@ import { StepCard } from "./StepCard";
 import type { Loc } from "./LocationTabs";
 
 type BoolKey = "noCloseOpen" | "fairWeekends" | "rotate" | "weekendOff" | "balanceRemaining" | "noSplitKeyEvening";
-type NumKey = "minRestHours" | "maxDaysInRow" | "maxShiftsPerDay" | "minDaysOff";
+type NumKey = "minRestHours" | "maxDaysInRow" | "maxShiftsPerDay" | "minDaysOff" | "marginHours";
 const BOOLS: { k: BoolKey; l: string; h: string }[] = [
   { k: "noCloseOpen", l: "Chi chiude non apre", h: "Chi ha fatto l'ultimo turno del giorno non entra nel primo turno del giorno dopo (es. venerdì sera → niente apertura del sabato)." },
   { k: "fairWeekends", l: "Fine settimana a turno", h: "Venerdì sera, sabato e domenica vengono distribuiti in modo equo tra le persone." },
@@ -22,6 +22,7 @@ const NUMS: { k: NumKey; l: string; h: string; max: number }[] = [
   { k: "minRestHours", l: "Riposo minimo tra due turni (ore)", h: "Tra la fine di un turno e l'inizio del successivo, in giorni diversi. 0 = nessun controllo.", max: 24 },
   { k: "maxDaysInRow", l: "Giorni consecutivi massimi", h: "Oltre questo numero la persona riposa. 0 = nessun limite.", max: 13 },
   { k: "minDaysOff", l: "Giorni liberi interi a settimana", h: "Oltre al giorno di chiusura del locale. 0 = nessun controllo.", max: 3 },
+  { k: "marginHours", l: "Margine ore libere sui contratti fissi", h: "Ore del contratto non assegnate, per le uscite che variano. Personalizzabile nella scheda di ogni persona. Non vale per chiamata e collaboratori.", max: 10 },
   { k: "maxShiftsPerDay", l: "Turni massimi nello stesso giorno", h: "1 = niente turno spezzato (pranzo e cena).", max: 3 },
 ];
 

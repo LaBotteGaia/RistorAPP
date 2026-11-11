@@ -389,6 +389,7 @@ export type Database = {
           active: boolean
           contract_profile_id: string | null
           full_name: string
+          hour_margin_min: number | null
           id: string
           max_shifts_by_window: Json
           max_shifts_week: number | null
@@ -401,6 +402,7 @@ export type Database = {
           active?: boolean
           contract_profile_id?: string | null
           full_name: string
+          hour_margin_min?: number | null
           id?: string
           max_shifts_by_window?: Json
           max_shifts_week?: number | null
@@ -413,6 +415,7 @@ export type Database = {
           active?: boolean
           contract_profile_id?: string | null
           full_name?: string
+          hour_margin_min?: number | null
           id?: string
           max_shifts_by_window?: Json
           max_shifts_week?: number | null

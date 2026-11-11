@@ -30,8 +30,15 @@ export type ScheduleRules = {
   keyRoles: Record<string, { maxEvenings: number }>; // mansioni chiave (role_id): coperte per prime; maxEvenings 0 = nessun limite
   balanceRemaining: boolean; // precedenza a chi ha più ore contrattuali ancora da svolgere nella settimana
   noSplitKeyEvening: boolean; // le figure chiave che fanno la sera non fanno anche il pranzo
+  marginHours: number;    // ore lasciate libere sui contratti a ore fisse per le uscite variabili
 };
-export const DEFAULT_RULES: ScheduleRules = { noCloseOpen: true, minRestHours: 11, maxDaysInRow: 6, maxShiftsPerDay: 2, fairWeekends: true, rotate: true, minDaysOff: 1, weekendOff: true, keyRoles: {}, balanceRemaining: true, noSplitKeyEvening: false };
+export const DEFAULT_RULES: ScheduleRules = { noCloseOpen: true, minRestHours: 11, maxDaysInRow: 6, maxShiftsPerDay: 2, fairWeekends: true, rotate: true, minDaysOff: 1, weekendOff: true, keyRoles: {}, balanceRemaining: true, noSplitKeyEvening: false, marginHours: 2 };
+/** Ore pianificabili: contratto meno margine (personale se impostato, altrimenti del locale). I contratti flessibili non hanno margine. */
+export const plannableMinutes = (contractMin: number | null, flexible: boolean, personalMarginMin: number | null | undefined, rules: ScheduleRules): number | null => {
+  if (contractMin == null || flexible) return contractMin;
+  const m = personalMarginMin ?? Math.round((rules.marginHours ?? 0) * 60);
+  return Math.max(0, contractMin - m);
+};
 export const EVENING = new Set(["cena", "dopocena"]);
 export const withDefaults = (r: unknown): ScheduleRules => {
   const o = { ...DEFAULT_RULES, ...((r && typeof r === "object") ? r as Partial<ScheduleRules> : {}) };
