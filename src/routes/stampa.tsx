@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import type { Tenant } from "@/routes/wizard";
 
 export const Route = createFileRoute("/stampa")({
-  validateSearch: (s: Record<string, unknown>) => ({ loc: String(s.loc ?? ""), week: String(s.week ?? "") }),
+  validateSearch: (s: Record<string, unknown>) => ({ loc: String(s["loc"] ?? ""), week: String(s["week"] ?? "") }),
   head: () => ({
     meta: [
       { title: "Stampa turni e report settimanale — Turni & Ferie" },
