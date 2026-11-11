@@ -63,6 +63,11 @@ function LocationWeek({ tenantId, loc }: { tenantId: string; loc: Loc }) {
     else await must(supabase.from("department_day_closures").delete().eq("config_version_id", versionId).eq("weekday", wd));
   });
 
+  // Settimana tipo senza date: parte dal primo giorno di apertura dopo una chiusura (es. chiuso lunedì → da martedì a lunedì).
+  const closedAll = (wd: number) => depts.every((d) => closures.some((c) => c.department_id === d.id && c.weekday === wd));
+  const startWd = [1, 2, 3, 4, 5, 6, 7].find((wd) => !closedAll(wd) && closedAll(wd === 1 ? 7 : wd - 1)) ?? 1;
+  const order = [0, 1, 2, 3, 4, 5, 6].map((i) => ((startWd - 1 + i) % 7) + 1);
+
   return (
     <>
       <WindowsCard ctx={ctx} />
@@ -76,15 +81,15 @@ function LocationWeek({ tenantId, loc }: { tenantId: string; loc: Loc }) {
         </div>
       </StepCard>
       {depts.map((d) => (
-        <StepCard key={d.id} title={`${d.name} · ${loc.name}`}>
+        <StepCard key={d.id} title={`${d.name} · ${loc.name}`} hint={`Settimana standard senza date, da ${(WEEKDAYS[startWd - 1] ?? "").toLowerCase()} a ${(WEEKDAYS[order[6]! - 1] ?? "").toLowerCase()}. Il planning la copia su ogni nuova settimana.`}>
           <div className="space-y-3">
-            {WEEKDAYS.map((name, i) => (
-              <DayRow key={i} ctx={ctx} dept={d} weekday={i + 1} name={name}
+            {order.map((wd) => (
+              <DayRow key={wd} ctx={ctx} dept={d} weekday={wd} name={WEEKDAYS[wd - 1] ?? ""}
                 roles={roles.filter((r) => r.department_id === d.id)}
-                slots={slots.filter((s) => s.department_id === d.id && s.weekday === i + 1)}
-                {...prevDay(slots.filter((s) => s.department_id === d.id), i + 1)}
-                openDays={WEEKDAYS.map((_, j) => j + 1).filter((wd) => wd !== i + 1 && !closures.some((c) => c.department_id === d.id && c.weekday === wd))}
-                closed={closures.some((c) => c.department_id === d.id && c.weekday === i + 1)} />
+                slots={slots.filter((s) => s.department_id === d.id && s.weekday === wd)}
+                {...prevDay(slots.filter((s) => s.department_id === d.id), wd, order)}
+                openDays={order.filter((x) => x !== wd && !closures.some((c) => c.department_id === d.id && c.weekday === x))}
+                closed={closures.some((c) => c.department_id === d.id && c.weekday === wd)} />
             ))}
           </div>
         </StepCard>
@@ -94,8 +99,9 @@ function LocationWeek({ tenantId, loc }: { tenantId: string; loc: Loc }) {
 }
 
 /** Il giorno precedente più vicino che ha ingressi (salta giorni chiusi o vuoti). */
-function prevDay(deptSlots: Slot[], weekday: number): { prevSlots: Slot[]; prevName: string } {
-  for (let wd = weekday - 1; wd >= 1; wd--) {
+function prevDay(deptSlots: Slot[], weekday: number, order: number[]): { prevSlots: Slot[]; prevName: string } {
+  for (let i = order.indexOf(weekday) - 1; i >= 0; i--) {
+    const wd = order[i]!;
     const list = deptSlots.filter((s) => s.weekday === wd);
     if (list.length) return { prevSlots: list, prevName: (WEEKDAYS[wd - 1] ?? "").toLowerCase() };
   }
