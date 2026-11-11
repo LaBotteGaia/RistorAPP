@@ -1,6 +1,9 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Menu } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { must } from "@/lib/db";
@@ -16,6 +19,7 @@ const NAV = [
 export function AppShell({ title, children }: { title: string; children: (t: Tenant) => ReactNode }) {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
   useEffect(() => { if (!loading && !user) navigate({ to: "/auth" }); }, [loading, user, navigate]);
   const t = useQuery({
     queryKey: ["tenant", user?.id], enabled: !!user,
@@ -25,16 +29,23 @@ export function AppShell({ title, children }: { title: string; children: (t: Ten
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-2 px-6 py-4">
+        <div className="mx-auto flex max-w-6xl items-center gap-4 px-6 py-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-primary">{t.data.name}</p>
             <h1 className="font-display text-2xl text-foreground">{title}</h1>
           </div>
-          <nav className="flex flex-wrap gap-1">
-            {NAV.map((n) => (
-              <Link key={n.to} to={n.to} className="rounded-md px-3 py-1.5 text-sm text-foreground hover:bg-muted" activeProps={{ className: "bg-primary text-primary-foreground hover:bg-primary" }}>{n.label}</Link>
-            ))}
-          </nav>
+          <Sheet open={open} onOpenChange={setOpen}>
+            <SheetTrigger asChild><Button variant="outline" size="icon" className="ml-auto" aria-label="Apri menù"><Menu className="h-5 w-5" /></Button></SheetTrigger>
+            <SheetContent side="right" className="w-72">
+              <SheetHeader><SheetTitle className="font-display text-xl">{t.data.name}</SheetTitle></SheetHeader>
+              <nav className="mt-6 flex flex-col gap-1">
+                {NAV.map((n) => (
+                  <Link key={n.to} to={n.to} onClick={() => setOpen(false)} className="rounded-md px-3 py-2.5 text-base text-foreground hover:bg-muted" activeProps={{ className: "bg-primary text-primary-foreground hover:bg-primary" }}>{n.label}</Link>
+                ))}
+                <button className="mt-4 rounded-md px-3 py-2.5 text-left text-base text-muted-foreground hover:bg-muted" onClick={() => supabase.auth.signOut()}>Esci</button>
+              </nav>
+            </SheetContent>
+          </Sheet>
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-6 py-8">{children(t.data)}</main>
