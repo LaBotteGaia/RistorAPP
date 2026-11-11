@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CalendarRange, ChevronLeft, ChevronRight, Lock, Sparkles, Trash2, Wand2 } from "lucide-react";
+import { CalendarRange, ChevronLeft, ChevronRight, Lock, Plus, RefreshCw, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { must } from "@/lib/db";
 import { WEEKDAYS, vacationYear } from "@/lib/presets";
@@ -46,7 +46,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
   const q = useQuery({
     queryKey: key, enabled: !!loc,
     queryFn: async () => {
-      const [shifts, emps, er, el, weeks, wgs] = await Promise.all([
+      const [shifts, emps, er, el, weeks, wgs, roles, wins, areas] = await Promise.all([
         must(supabase.from("shifts").select("id,role_id,employee_id,service_date,starts_at,ends_at,status,roles(name,department_id,departments(name,work_group_id)),service_windows(label,code)")
           .eq("location_id", loc!.id).gte("service_date", week).lte("service_date", addDays(week, 6)).neq("status", "cancelled").order("starts_at")),
         must(supabase.from("employees").select("id,full_name").eq("tenant_id", tenant.id).eq("active", true).order("full_name")),
@@ -54,16 +54,22 @@ function Planning({ tenant }: { tenant: Tenant }) {
         must(supabase.from("employee_locations").select("employee_id,location_id").eq("location_id", loc!.id)),
         must(supabase.from("schedule_weeks").select("work_group_id,status").eq("tenant_id", tenant.id).eq("week_start", week)),
         must(supabase.from("work_groups").select("id,name").eq("tenant_id", tenant.id).order("sort_order")),
+        must(supabase.from("roles").select("id,name,department_id,departments(work_group_id)").eq("location_id", loc!.id).is("archived_at", null).order("name")),
+        must(supabase.from("service_windows").select("id,label").eq("location_id", loc!.id).order("sort_order")),
+        must(supabase.from("operational_areas").select("id,department_id").eq("location_id", loc!.id)),
       ]);
       return { shifts: shifts as unknown as Shift[], emps: emps as { id: string; full_name: string }[], er: er as { employee_id: string; role_id: string }[],
-        el: el as { employee_id: string }[], weeks: weeks as { work_group_id: string; status: string }[], wgs: wgs as { id: string; name: string }[] };
+        el: el as { employee_id: string }[], weeks: weeks as { work_group_id: string; status: string }[], wgs: wgs as { id: string; name: string }[],
+        roles: roles as unknown as { id: string; name: string; department_id: string; departments: { work_group_id: string } | null }[],
+        wins: wins as { id: string; label: string }[], areas: areas as { id: string; department_id: string }[] };
     },
   });
   const run = async (f: () => Promise<unknown>, ok?: string) => { try { await f(); if (ok) toast.success(ok); await qc.invalidateQueries({ queryKey: ["planning"] }); } catch (e) { toast.error((e as Error).message); } };
 
   const d = q.data;
   const confirmed = (wg?: string) => !!d?.weeks.some((w) => w.work_group_id === wg && w.status === "confirmed");
-  const groups = d ? d.wgs.filter((g) => d.shifts.some((s) => s.roles?.departments?.work_group_id === g.id)) : [];
+  const groups = d ? d.wgs.filter((g) => d.roles.some((r) => r.departments?.work_group_id === g.id) || d.shifts.some((s) => s.roles?.departments?.work_group_id === g.id)) : [];
+  const hasShifts = !!d?.shifts.length;
   const anyConfirmed = groups.some((g) => confirmed(g.id));
 
   const SHIFT_COLS = "id,role_id,employee_id,service_date,starts_at,ends_at,status,roles(name,department_id,departments(name,work_group_id)),service_windows(label,code)";
@@ -71,10 +77,10 @@ function Planning({ tenant }: { tenant: Tenant }) {
     .eq("location_id", loc!.id).gte("service_date", from).lte("service_date", addDays(from, 6)).neq("status", "cancelled").order("starts_at")) as unknown as Promise<Shift[]>;
 
   /** Rigenera una settimana dalla settimana tipo: sostituisce le bozze dei gruppi non confermati e riassegna le persone. */
-  const genWeek = async (wk: string) => {
-    const { data, error } = await supabase.rpc("generate_week", { p_location: loc!.id, p_week_start: wk });
+  const genWeek = async (wk: string, wg?: string) => {
+    const { data, error } = await supabase.rpc("generate_week", { p_location: loc!.id, p_week_start: wk, ...(wg ? { p_work_group: wg } : {}) });
     if (error) throw new Error(error.message);
-    const n = await assign(wk);
+    const n = await assign(wk, wg);
     return { created: (data as number) ?? 0, assigned: n };
   };
   const generate = () => {
@@ -84,6 +90,11 @@ function Planning({ tenant }: { tenant: Tenant }) {
       const r = await genWeek(week);
       toast.success(`Settimana dal ${fmtDay(week)}: ${r.created} turni creati, ${r.assigned} assegnati`);
     });
+  };
+  const generateGroup = (wg: string, name: string) => {
+    if (d && d.shifts.some((s) => s.roles?.departments?.work_group_id === wg) &&
+      !window.confirm(`I turni in bozza di ${name} di questa settimana verranno ricreati dalla settimana tipo. Gli altri reparti non cambiano. Continuare?`)) return;
+    run(async () => { const r = await genWeek(week, wg); toast.success(`${name}: ${r.created} turni creati, ${r.assigned} assegnati`); });
   };
   const [rangeFrom, setRangeFrom] = useState(() => addDays(mondayOf(new Date()), 7));
   const [rangeTo, setRangeTo] = useState(() => addDays(mondayOf(new Date()), 28));
@@ -106,7 +117,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
   };
 
   /** Assegna i turni liberi della settimana wk applicando le regole del locale. Restituisce quanti ne ha assegnati. */
-  const assign = async (wk: string): Promise<number> => {
+  const assign = async (wk: string, onlyWg?: string): Promise<number> => {
     const from = new Date(addDays(wk, -7) + "T00:00:00Z").toISOString(), to = new Date(addDays(wk, 8) + "T00:00:00Z").toISOString();
     const [cur, prev, weeks, locRow, er, prefs, cts, emps, cps, leaves, el] = await Promise.all([
       loadShifts(wk), loadShifts(addDays(wk, -7)),
@@ -120,7 +131,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
       must(supabase.from("leave_requests").select("employee_id,starts_at,ends_at").eq("tenant_id", tenant.id).eq("status", "agreed").lt("starts_at", to).gt("ends_at", from)),
       must(supabase.from("employee_locations").select("employee_id").eq("location_id", loc!.id)),
     ]);
-    const locked = (wg?: string) => weeks.some((w) => w.work_group_id === wg && w.status === "confirmed");
+    const locked = (wg?: string) => (!!onlyWg && wg !== onlyWg) || weeks.some((w) => w.work_group_id === wg && w.status === "confirmed");
     if (!cur.some((s) => !s.employee_id && !locked(s.roles?.departments?.work_group_id))) return 0;
     const inLoc = new Set(el.map((x) => x.employee_id));
     const cands: ACand[] = emps.filter((e) => inLoc.has(e.id)).map((e) => {
@@ -150,7 +161,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
     if (ids.length) await must(supabase.from("shifts").update({ status: "published" }).in("id", ids));
     await must(supabase.from("schedule_weeks").upsert({ tenant_id: tenant.id, work_group_id: wg, week_start: week, status: "confirmed", confirmed_at: new Date().toISOString() }, { onConflict: "tenant_id,work_group_id,week_start" }));
   }, "Settimana confermata");
-  const change = (s: Shift, action: "update" | "delete", patch: { employee_id?: string | null } = {}) => run(async () => {
+  const change = (s: Shift, action: "update" | "delete", patch: { employee_id?: string | null; starts_at?: string; ends_at?: string } = {}) => run(async () => {
     const wg = s.roles?.departments?.work_group_id;
     if (!confirmed(wg)) {
       if (action === "delete") await must(supabase.from("shifts").delete().eq("id", s.id));
@@ -167,6 +178,23 @@ function Planning({ tenant }: { tenant: Tenant }) {
     });
     if (error) throw new Error(error.message);
   }, "Modifica registrata");
+  const setTimes = (s: Shift, start: string, end: string) => {
+    const t = toSpan(s.service_date, start, end);
+    if (t.starts_at === new Date(s.starts_at).toISOString() && t.ends_at === new Date(s.ends_at).toISOString()) return;
+    change(s, "update", t);
+  };
+  const addShift = (wg: string, day: string, f: NewShift) => run(async () => {
+    const role = d!.roles.find((r) => r.id === f.role_id);
+    const area = d!.areas.find((a) => a.department_id === role?.department_id);
+    if (!role || !area) throw new Error("Scegli una mansione con un'area operativa configurata");
+    if (!f.window_id) throw new Error("Scegli la fascia di servizio");
+    const row = { location_id: loc!.id, service_window_id: f.window_id, area_id: area.id, role_id: role.id, service_date: day, ...toSpan(day, f.start, f.end) };
+    if (!confirmed(wg)) { await must(supabase.from("shifts").insert({ ...row, tenant_id: tenant.id, status: "draft" })); return; }
+    if (reason === "ferie" || reason === "permesso") throw new Error("Per aggiungere un turno in settimana confermata scegli il motivo Malattia o Altro");
+    const { error } = await supabase.rpc("apply_shift_change", { p_tenant: tenant.id, p_action: "insert", p_shift_id: null as never, p_patch: row as never, p_reason: reason,
+      p_vacation_year: vacationYear(tenant.vacation_year_start_month), ...(note ? { p_note: note } : {}) });
+    if (error) throw new Error(error.message);
+  }, "Turno aggiunto");
 
   return (
     <div className="space-y-6">
@@ -202,7 +230,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
           <span className="w-full text-xs text-muted-foreground">Ferie e permesso scalano dal saldo della persona tolta dal turno le ore del turno.</span>
         </div>
       )}
-      {d && groups.length === 0 && <p className="rounded-xl border border-dashed bg-card p-10 text-center text-muted-foreground">Nessun turno in questa settimana. Premi "Genera la prossima settimana".</p>}
+      {d && !hasShifts && <p className="rounded-xl border border-dashed bg-card p-6 text-center text-muted-foreground">Nessun turno in questa settimana. Premi "Genera questa settimana" o genera un solo reparto con il pulsante del reparto.</p>}
       {d && groups.map((g) => {
         const isConf = confirmed(g.id);
         const shifts = d.shifts.filter((s) => s.roles?.departments?.work_group_id === g.id);
@@ -213,7 +241,10 @@ function Planning({ tenant }: { tenant: Tenant }) {
               <h2 className="font-display text-2xl text-foreground">{g.name}</h2>
               <span className={cn("rounded-full px-3 py-0.5 text-xs font-semibold", isConf ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>{isConf ? "Confermata" : "Bozza"}</span>
               {open > 0 && <span className="text-sm text-destructive">{open} turni senza persona</span>}
-              {!isConf && <Button className="ml-auto" size="sm" onClick={() => confirm(g.id)}>Conferma settimana</Button>}
+              {!isConf && <div className="ml-auto flex gap-2">
+                <Button size="sm" variant="outline" onClick={() => generateGroup(g.id, g.name)}><RefreshCw className="mr-2 h-3.5 w-3.5" />Genera solo {g.name}</Button>
+                {shifts.length > 0 && <Button size="sm" onClick={() => confirm(g.id)}>Conferma settimana</Button>}
+              </div>}
             </div>
             <div className="mt-4 grid gap-3 md:grid-cols-7">
               {WEEKDAYS.map((name, i) => {
@@ -229,7 +260,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
                         return (
                           <div key={s.id} className={cn("rounded-md border p-2 text-xs", s.employee_id ? "bg-background" : "border-destructive/50 bg-destructive/5")}>
                             <div className="flex items-start justify-between gap-1">
-                              <span className="font-semibold text-foreground">{hhmm(s.starts_at)}–{hhmm(s.ends_at)}</span>
+                              <TimeRange key={s.starts_at + s.ends_at} start={hhmm(s.starts_at)} end={hhmm(s.ends_at)} onSave={(a, b) => setTimes(s, a, b)} />
                               <button aria-label="Elimina turno" className="text-muted-foreground hover:text-destructive" onClick={() => change(s, "delete")}><Trash2 className="h-3.5 w-3.5" /></button>
                             </div>
                             <p className="text-muted-foreground">{s.service_windows?.label} · {s.roles?.name}</p>
@@ -241,6 +272,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
                           </div>
                         );
                       })}
+                      <AddShift roles={d.roles.filter((r) => r.departments?.work_group_id === g.id)} wins={d.wins} onAdd={(f) => addShift(g.id, day, f)} />
                     </div>
                   </div>
                 );
@@ -254,3 +286,46 @@ function Planning({ tenant }: { tenant: Tenant }) {
 }
 
 function fmtDay(iso: string) { return new Date(iso + "T12:00:00").toLocaleDateString("it-IT", { day: "numeric", month: "short" }); }
+
+type NewShift = { role_id: string; window_id: string; start: string; end: string };
+/** Converte orari locali in istanti; se la fine è prima dell'inizio passa al giorno dopo. */
+function toSpan(day: string, start: string, end: string) {
+  const a = new Date(`${day}T${start}:00`), b = new Date(`${day}T${end}:00`);
+  if (b <= a) b.setDate(b.getDate() + 1);
+  return { starts_at: a.toISOString(), ends_at: b.toISOString() };
+}
+function TimeRange({ start, end, onSave }: { start: string; end: string; onSave: (a: string, b: string) => void }) {
+  const [a, setA] = useState(start), [b, setB] = useState(end);
+  const cls = "w-[4.6rem] rounded border bg-card px-0.5 py-0 font-semibold text-foreground";
+  return (
+    <span className="flex items-center gap-0.5">
+      <input type="time" aria-label="Ora di entrata" className={cls} value={a} onChange={(e) => setA(e.target.value)} onBlur={() => a && b && onSave(a, b)} />
+      <span>–</span>
+      <input type="time" aria-label="Ora di uscita" className={cls} value={b} onChange={(e) => setB(e.target.value)} onBlur={() => a && b && onSave(a, b)} />
+    </span>
+  );
+}
+function AddShift({ roles, wins, onAdd }: { roles: { id: string; name: string }[]; wins: { id: string; label: string }[]; onAdd: (f: NewShift) => void }) {
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState<NewShift>({ role_id: "", window_id: "", start: "12:00", end: "15:00" });
+  if (!open) return <button className="flex w-full items-center justify-center gap-1 rounded-md border border-dashed py-1 text-xs text-muted-foreground hover:text-primary" onClick={() => setOpen(true)}><Plus className="h-3 w-3" />Turno</button>;
+  const sel = "w-full rounded border bg-card px-1 py-0.5";
+  return (
+    <div className="space-y-1 rounded-md border bg-background p-2 text-xs">
+      <select aria-label="Mansione" className={sel} value={f.role_id} onChange={(e) => setF({ ...f, role_id: e.target.value })}>
+        <option value="">Mansione…</option>{roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+      </select>
+      <select aria-label="Fascia" className={sel} value={f.window_id} onChange={(e) => setF({ ...f, window_id: e.target.value })}>
+        <option value="">Fascia…</option>{wins.map((w) => <option key={w.id} value={w.id}>{w.label}</option>)}
+      </select>
+      <div className="flex gap-1">
+        <input type="time" aria-label="Entrata" className={sel} value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} />
+        <input type="time" aria-label="Uscita" className={sel} value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} />
+      </div>
+      <div className="flex gap-1">
+        <Button size="sm" className="h-7 flex-1" disabled={!f.role_id || !f.window_id} onClick={() => { onAdd(f); setOpen(false); }}>Aggiungi</Button>
+        <Button size="sm" variant="ghost" className="h-7" onClick={() => setOpen(false)}>Annulla</Button>
+      </div>
+    </div>
+  );
+}
