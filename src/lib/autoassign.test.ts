@@ -1,5 +1,5 @@
-import { eveningOverLimit, describe, expect, it } from "vitest";
-import { autoAssign, DEFAULT_RULES, eveningCapacityNeed, type ACand, type AShift } from "./autoassign";
+import { describe, expect, it } from "vitest";
+import { autoAssign, eveningOverLimit, DEFAULT_RULES, eveningCapacityNeed, type ACand, type AShift } from "./autoassign";
 
 const H = 3600000;
 const sh = (id: string, weekday: number, code: string, startH: number, endH: number, role = "cam"): AShift =>
