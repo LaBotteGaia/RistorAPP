@@ -1,4 +1,4 @@
-import { plannableMinutes, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { plannableMinutes, autoAssign, eveningOverLimit, DEFAULT_RULES, eveningCapacityNeed, type ACand, type AShift } from "./autoassign";
 
 const H = 3600000;
