@@ -20,9 +20,19 @@ export type ScheduleRules = {
   rotate: boolean;        // evita di ripetere lo stesso giorno e fascia della settimana prima
   minDaysOff: number;     // giorni interi liberi a settimana oltre alla chiusura (0 = nessun controllo)
   weekendOff: boolean;    // preferisce che il giorno libero cada nel fine settimana, a rotazione
+  keyRoles: Record<string, { maxEvenings: number }>; // mansioni chiave (role_id): coperte per prime; maxEvenings 0 = nessun limite
+  balanceRemaining: boolean; // precedenza a chi ha più ore contrattuali ancora da svolgere nella settimana
+  noSplitKeyEvening: boolean; // le figure chiave che fanno la sera non fanno anche il pranzo
 };
-export const DEFAULT_RULES: ScheduleRules = { noCloseOpen: true, minRestHours: 11, maxDaysInRow: 6, maxShiftsPerDay: 2, fairWeekends: true, rotate: true, minDaysOff: 1, weekendOff: true };
-export const withDefaults = (r: unknown): ScheduleRules => ({ ...DEFAULT_RULES, ...((r && typeof r === "object") ? r as Partial<ScheduleRules> : {}) });
+export const DEFAULT_RULES: ScheduleRules = { noCloseOpen: true, minRestHours: 11, maxDaysInRow: 6, maxShiftsPerDay: 2, fairWeekends: true, rotate: true, minDaysOff: 1, weekendOff: true, keyRoles: {}, balanceRemaining: true, noSplitKeyEvening: false };
+export const EVENING = new Set(["cena", "dopocena"]);
+export const withDefaults = (r: unknown): ScheduleRules => {
+  const o = { ...DEFAULT_RULES, ...((r && typeof r === "object") ? r as Partial<ScheduleRules> : {}) };
+  return { ...o, keyRoles: o.keyRoles ?? {} };
+};
+
+/** Persone minime per coprire le sere aperte con il tetto serale indicato. */
+export const eveningCapacityNeed = (openEvenings: number, maxEvenings: number) => (maxEvenings > 0 ? Math.ceil(openEvenings / maxEvenings) : openEvenings > 0 ? 1 : 0);
 
 const matches = (p: ACand["prefs"][number], s: AShift) => p.weekday === s.weekday && (p.window_code === "*" || p.window_code === s.window_code);
 const isWeekend = (s: AShift) => s.weekday === 5 || s.weekday === 6 || (s.weekday === 4 && (s.window_code === "cena" || s.window_code === "aperitivo"));
@@ -71,7 +81,10 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
     return run;
   };
 
-  for (const s of [...shifts].filter((x) => !x.employee_id).sort((a, b) => a.start - b.start)) {
+    const isKey = (s: AShift) => !!rules.keyRoles?.[s.role_id];
+  const isEve = (s: AShift) => !!s.window_code && EVENING.has(s.window_code);
+  // Fase 1: mansioni chiave; fase 2: tutte le altre.
+  for (const s of [...shifts].filter((x) => !x.employee_id).sort((a, b) => Number(isKey(b)) - Number(isKey(a)) || a.start - b.start)) {
     const dur = (s.end - s.start) / 60000;
     const ok = cands.filter((c) => {
       if (!c.roles.some((r) => r.role_id === s.role_id)) return false;
@@ -85,6 +98,12 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
       const wl = s.window_code ? c.maxShiftsByWindow?.[s.window_code] : undefined;
       if (wl != null && thisWeek.filter((x) => x.window_code === s.window_code).length >= wl) return false;
       const sameDay = mine.filter((x) => x.weekday === s.weekday);
+      if (isKey(s)) {
+        const kr = rules.keyRoles[s.role_id]!;
+        const keyMine = thisWeek.filter((x) => isKey(x));
+        if (kr.maxEvenings > 0 && isEve(s) && keyMine.filter(isEve).length >= kr.maxEvenings) return false;
+        if (rules.noSplitKeyEvening && sameDay.some((x) => isKey(x) && isEve(x) !== isEve(s))) return false;
+      }
       if (rules.maxShiftsPerDay > 0 && sameDay.length >= rules.maxShiftsPerDay) return false;
       if (rules.minRestHours > 0 && mine.some((x) => x.weekday !== s.weekday &&
         ((x.end <= s.start && s.start - x.end < rules.minRestHours * H) || (s.end <= x.start && x.start - s.end < rules.minRestHours * H)))) return false;
@@ -107,8 +126,8 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
       (c.roles.some((r) => r.role_id === s.role_id && r.primary) ? 100 : 0) -
       (rules.rotate && lastWeek(c.id, s) ? 30 : 0) -
       (rules.fairWeekends && isWeekend(s) ? (wkend.get(c.id) ?? 0) * 20 : 0) -
-      weOff(c) -
-      (mins.get(c.id) ?? 0) / 60;
+      weOff(c) +
+      (rules.balanceRemaining && c.weeklyLimitMin != null ? (c.weeklyLimitMin - (mins.get(c.id) ?? 0)) / 60 * 3 : -(mins.get(c.id) ?? 0) / 60);
     const best = ok.sort((a, b) => score(b) - score(a))[0];
     if (best) { out.set(s.id, best.id); book(best.id, s, true); }
   }
