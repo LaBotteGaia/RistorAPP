@@ -78,6 +78,13 @@
       "when": 1794421247671,
       "tag": "0010_location_schedule_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1794421634353,
+      "tag": "0011_effective_version_fallback_first",
+      "breakpoints": true
     }
   ]
 }
