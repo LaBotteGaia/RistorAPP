@@ -119,8 +119,9 @@ function Planning({ tenant }: { tenant: Tenant }) {
   /** Assegna i turni liberi della settimana wk applicando le regole del locale. Restituisce quanti ne ha assegnati. */
   const assign = async (wk: string, onlyWg?: string): Promise<number> => {
     const from = new Date(addDays(wk, -7) + "T00:00:00Z").toISOString(), to = new Date(addDays(wk, 8) + "T00:00:00Z").toISOString();
-    const [cur, prev, weeks, locRow, er, prefs, cts, emps, cps, leaves, el] = await Promise.all([
+    const [cur, prev, other, weeks, locRow, er, prefs, cts, emps, cps, leaves, el] = await Promise.all([
       loadShifts(wk), loadShifts(addDays(wk, -7)),
+      must(supabase.from("shifts").select("employee_id,starts_at,ends_at").eq("tenant_id", tenant.id).neq("location_id", loc!.id).not("employee_id", "is", null).lt("starts_at", to).gt("ends_at", from)),
       must(supabase.from("schedule_weeks").select("work_group_id,status").eq("tenant_id", tenant.id).eq("week_start", wk)),
       must(supabase.from("locations").select("schedule_rules").eq("id", loc!.id).single()),
       must(supabase.from("employee_roles").select("employee_id,role_id,is_primary").eq("tenant_id", tenant.id)),
@@ -140,7 +141,8 @@ function Planning({ tenant }: { tenant: Tenant }) {
       return { id: e.id, weeklyLimitMin: lim,
         roles: er.filter((x) => x.employee_id === e.id).map((x) => ({ role_id: x.role_id, primary: x.is_primary })),
         prefs: prefs.filter((x) => x.employee_id === e.id).map((x) => ({ weekday: x.weekday, window_code: x.window_code, pref: x.pref as "never" | "always" })),
-        busy: leaves.filter((x) => x.employee_id === e.id).map((x) => ({ start: Date.parse(x.starts_at), end: Date.parse(x.ends_at) })) };
+        // ferie approvate + turni già assegnati in altri locali: mai due posti nello stesso momento
+        busy: [...leaves, ...other].filter((x) => x.employee_id === e.id).map((x) => ({ start: Date.parse(x.starts_at), end: Date.parse(x.ends_at) })) };
     });
     const toA = (s: Shift): AShift => ({ id: s.id, role_id: s.role_id, employee_id: s.employee_id, dept: s.roles?.department_id,
       weekday: daysBetween(wk, s.service_date) - 1, window_code: s.service_windows?.code ?? null, start: Date.parse(s.starts_at), end: Date.parse(s.ends_at) });

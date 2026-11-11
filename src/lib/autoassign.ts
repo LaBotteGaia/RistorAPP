@@ -16,8 +16,10 @@ export type ScheduleRules = {
   maxShiftsPerDay: number; // 1 = niente turno spezzato
   fairWeekends: boolean;  // distribuisce venerdì sera, sabato e domenica
   rotate: boolean;        // evita di ripetere lo stesso giorno e fascia della settimana prima
+  minDaysOff: number;     // giorni interi liberi a settimana oltre alla chiusura (0 = nessun controllo)
+  weekendOff: boolean;    // preferisce che il giorno libero cada nel fine settimana, a rotazione
 };
-export const DEFAULT_RULES: ScheduleRules = { noCloseOpen: true, minRestHours: 11, maxDaysInRow: 6, maxShiftsPerDay: 2, fairWeekends: true, rotate: true };
+export const DEFAULT_RULES: ScheduleRules = { noCloseOpen: true, minRestHours: 11, maxDaysInRow: 6, maxShiftsPerDay: 2, fairWeekends: true, rotate: true, minDaysOff: 1, weekendOff: true };
 export const withDefaults = (r: unknown): ScheduleRules => ({ ...DEFAULT_RULES, ...((r && typeof r === "object") ? r as Partial<ScheduleRules> : {}) });
 
 const matches = (p: ACand["prefs"][number], s: AShift) => p.weekday === s.weekday && (p.window_code === "*" || p.window_code === s.window_code);
@@ -55,6 +57,10 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
   for (const s of shifts) if (s.employee_id) book(s.employee_id, s, true);
   const lastWeek = (e: string, s: AShift) => history.some((h) => h.employee_id === e && h.weekday === s.weekday - 7 && h.window_code === s.window_code);
 
+  // Giorni aperti della settimana: chi lavora in tutti non ha un giorno libero oltre alla chiusura.
+  const openDays = new Set(shifts.filter((x) => x.weekday >= 0 && x.weekday <= 6).map((x) => x.weekday));
+  const weekDays = (mine: AShift[]) => new Set(mine.filter((x) => x.weekday >= 0 && x.weekday <= 6).map((x) => x.weekday));
+  const weWorkedLast = (e: string) => history.filter((h) => h.employee_id === e && (h.weekday === -2 || h.weekday === -1)).length;
   const daysInRow = (mine: AShift[], wd: number) => {
     const days = new Set(mine.map((x) => x.weekday)); days.add(wd);
     let run = 1;
@@ -78,13 +84,24 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
         ((x.end <= s.start && s.start - x.end < rules.minRestHours * H) || (s.end <= x.start && x.start - s.end < rules.minRestHours * H)))) return false;
       if (rules.noCloseOpen && mine.some((x) => (x.weekday === s.weekday - 1 && isClosing(x) && isOpening(s)) || (x.weekday === s.weekday + 1 && isClosing(s) && isOpening(x)))) return false;
       if (rules.maxDaysInRow > 0 && !sameDay.length && daysInRow(mine, s.weekday) > rules.maxDaysInRow) return false;
+      if (rules.minDaysOff > 0 && !sameDay.length) {
+        const wd = weekDays(mine); wd.add(s.weekday);
+        if (openDays.size - wd.size < Math.min(rules.minDaysOff, Math.max(0, openDays.size - 1))) return false;
+      }
       return true;
     });
+    const weOff = (c: ACand) => {
+      if (!rules.weekendOff || (s.weekday !== 5 && s.weekday !== 6)) return 0;
+      const other = s.weekday === 5 ? 6 : 5;
+      // se lavora già l'altro giorno del weekend, toglierebbe il weekend libero; peso maggiore se lo ha lavorato anche la settimana prima
+      return (load.get(c.id) ?? []).some((x) => x.weekday === other) ? 25 + weWorkedLast(c.id) * 10 : weWorkedLast(c.id) * 10;
+    };
     const score = (c: ACand) =>
       (c.prefs.some((p) => p.pref === "always" && matches(p, s)) ? 1000 : 0) +
       (c.roles.some((r) => r.role_id === s.role_id && r.primary) ? 100 : 0) -
       (rules.rotate && lastWeek(c.id, s) ? 30 : 0) -
       (rules.fairWeekends && isWeekend(s) ? (wkend.get(c.id) ?? 0) * 20 : 0) -
+      weOff(c) -
       (mins.get(c.id) ?? 0) / 60;
     const best = ok.sort((a, b) => score(b) - score(a))[0];
     if (best) { out.set(s.id, best.id); book(best.id, s, true); }
