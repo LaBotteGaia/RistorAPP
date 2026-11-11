@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { StepCard } from "@/components/wizard/StepCard";
 import { cn } from "@/lib/utils";
 
-type Emp = { id: string; full_name: string; active: boolean; contract_profile_id: string };
+type Emp = { id: string; full_name: string; active: boolean; contract_profile_id: string | null };
 type Loc = { id: string; name: string };
 type Role = { id: string; name: string; location_id: string; departments: { name: string } | null };
 type CP = { id: string; name: string; code: string; max_weekly_minutes: number | null };
@@ -158,12 +158,14 @@ export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: stri
   );
 }
 
-function pickProfile(cps: CP[], kind: string, weeklyMin: number | null): string {
+/** Inquadramenti senza regole orarie standard: nessun profilo viene assegnato. */
+function pickProfile(cps: CP[], kind: string, weeklyMin: number | null): string | null {
   const exact = cps.find((c) => c.code === kind);
   if (exact) return exact.id;
   const fam = cps.filter((c) => c.code.startsWith(kind)).sort((a, b) => (a.max_weekly_minutes ?? 1e9) - (b.max_weekly_minutes ?? 1e9));
+  if (fam.length === 0) return null;
   const fit = fam.find((c) => weeklyMin == null || (c.max_weekly_minutes ?? 1e9) >= weeklyMin) ?? fam[fam.length - 1];
-  return (fit ?? cps[0])?.id ?? "";
+  return fit?.id ?? null;
 }
 
 function NewPerson({ onDone, tenantId, year, cps, locs, roles, run }: { onDone: () => void; tenantId: string; year: number; cps: CP[]; locs: Loc[]; roles: Role[]; run: (f: () => Promise<unknown>) => Promise<void> }) {

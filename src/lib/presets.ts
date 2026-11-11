@@ -100,6 +100,8 @@ export const CONTRACT_KINDS = [
   { value: "collaborazione_coordinata", label: "Collaborazione" },
   { value: "socio_lavoratore", label: "Socio lavoratore" },
   { value: "collaboratore_familiare", label: "Collaboratore familiare" },
+  { value: "tirocinante", label: "Tirocinante" },
+  { value: "stagista", label: "Stagista" },
 ] as const;
 
 /** Anno ferie corrente dato il mese di inizio (1-12). */
