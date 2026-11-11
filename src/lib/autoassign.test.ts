@@ -36,7 +36,7 @@ describe("autoAssign", () => {
 describe("regole di rotazione", () => {
   const free = { ...DEFAULT_RULES, minRestHours: 0, maxDaysInRow: 0 };
   it("chi chiude il venerdì sera non apre alle 9 del sabato", () => {
-    const r = autoAssign([sh("ven", 4, "cena", 19, 24), sh("sab", 5, "pranzo", 9, 15)], [cand("a")], free);
+    const r = autoAssign([sh("vp", 4, "pranzo", 9, 15, "x"), sh("ven", 4, "cena", 19, 24), sh("sab", 5, "pranzo", 9, 15), sh("sc", 5, "cena", 19, 24, "x")], [cand("a")], free);
     expect(r.get("ven")).toBe("a");
     expect(r.get("sab")).toBeUndefined();
   });
