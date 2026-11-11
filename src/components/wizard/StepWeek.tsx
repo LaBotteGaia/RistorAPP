@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Copy, Plus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { latestVersionId, must } from "@/lib/db";
-import { WEEKDAYS } from "@/lib/presets";
+import { PRESET_WINDOWS, WEEKDAYS, slugify } from "@/lib/presets";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -15,7 +15,7 @@ import { LocationTabs, useLocations, type Loc } from "./LocationTabs";
 type Dept = { id: string; name: string };
 type Role = { id: string; department_id: string; name: string };
 type Slot = { id: string; department_id: string; weekday: number; start_time: string; end_time: string | null; headcount: number; role_id: string | null; service_window_id: string | null };
-type Win = { id: string; label: string };
+type Win = { id: string; label: string; code: string };
 type Closure = { department_id: string; weekday: number };
 type RunFn = (f: () => Promise<unknown>) => Promise<void>;
 type Ctx = { tenantId: string; locId: string; versionId: string; run: RunFn; wins: Win[] };
@@ -47,7 +47,7 @@ function LocationWeek({ tenantId, loc }: { tenantId: string; loc: Loc }) {
         must(supabase.from("roles").select("id,department_id,name").eq("location_id", loc.id).order("name")),
         must(supabase.from("department_day_slots").select("id,department_id,weekday,start_time,end_time,headcount,role_id,service_window_id").eq("config_version_id", versionId).order("start_time")),
         must(supabase.from("department_day_closures").select("department_id,weekday").eq("config_version_id", versionId)),
-        must(supabase.from("service_windows").select("id,label").eq("location_id", loc.id).order("sort_order")),
+        must(supabase.from("service_windows").select("id,label,code").eq("location_id", loc.id).order("sort_order")),
       ]);
       return { versionId, depts: depts as Dept[], roles: roles as Role[], slots: slots as Slot[], closures: closures as Closure[], wins: wins as Win[] };
     },
@@ -65,6 +65,7 @@ function LocationWeek({ tenantId, loc }: { tenantId: string; loc: Loc }) {
 
   return (
     <>
+      <WindowsCard ctx={ctx} />
       <StepCard title={`Giorni di chiusura · ${loc.name}`} hint="Chiude tutti i reparti del locale in quel giorno.">
         <div className="flex flex-wrap gap-4">
           {WEEKDAYS.map((name, i) => {
@@ -193,5 +194,26 @@ function NewSlot({ label, roles, wins, onAdd }: { label: string; roles: Role[]; 
       </select>
       <Button type="submit" size="sm" variant="secondary"><Plus className="mr-1 h-4 w-4" />Ingresso</Button>
     </form>
+  );
+}
+
+const ALL_WINDOW_PRESETS = Object.values(PRESET_WINDOWS).flat().filter((p, i, a) => a.findIndex((x) => x.code === p.code) === i);
+
+function WindowsCard({ ctx }: { ctx: Ctx }) {
+  const { tenantId, locId, versionId, run, wins } = ctx;
+  const missing = ALL_WINDOW_PRESETS.filter((p) => !wins.some((w) => w.code === p.code || slugify(w.label) === p.code));
+  const add = (p: (typeof ALL_WINDOW_PRESETS)[number]) => run(async () => {
+    const w = await must(supabase.from("service_windows").insert({ tenant_id: tenantId, location_id: locId, code: p.code, label: p.label, sort_order: wins.length }).select("id").single());
+    await must(supabase.from("service_window_hours").insert({ tenant_id: tenantId, location_id: locId, config_version_id: versionId, service_window_id: w.id, open_time: p.open, close_time: p.close }));
+  });
+  return (
+    <StepCard title="Fasce di servizio" hint="Le fasce impostate in Struttura operativa. Aggiungi qui quelle mancanti (colazione, aperitivo…); orari modificabili al passo 2.">
+      <div className="flex flex-wrap gap-2">
+        {wins.map((w) => <span key={w.id} className="rounded-full bg-accent px-3 py-1 text-sm text-accent-foreground">{w.label}</span>)}
+        {missing.map((p) => (
+          <Button key={p.code} size="sm" variant="outline" onClick={() => add(p)}><Plus className="mr-1 h-3.5 w-3.5" />{p.label} {p.open}–{p.close}</Button>
+        ))}
+      </div>
+    </StepCard>
   );
 }
