@@ -80,7 +80,7 @@ export const WIZARD_STEPS = [
   { n: 1, title: "Gruppo e locali" },
   { n: 2, title: "Struttura operativa" },
   { n: 3, title: "Mansioni e deflusso" },
-  { n: 4, title: "Contratti e regole" },
+  { n: 4, title: "Contratto nazionale" },
   { n: 5, title: "Settimana tipo" },
   { n: 6, title: "Persone, ferie e verifica" },
 ] as const;
@@ -108,3 +108,11 @@ export const CONTRACT_KINDS = [
 export function vacationYear(startMonth: number, d = new Date()): number {
   return d.getMonth() + 1 >= startMonth ? d.getFullYear() : d.getFullYear() - 1;
 }
+
+export const CCNL_OPTIONS = [
+  { value: "turismo", label: "CCNL Turismo" },
+  { value: "pubblici_esercizi", label: "CCNL Pubblici Esercizi (FIPE)" },
+  { value: "commercio", label: "CCNL Commercio e Terziario" },
+  { value: "agricoltura", label: "CCNL Operai Agricoli (agriturismo)" },
+  { value: "altro", label: "Altro" },
+] as const;

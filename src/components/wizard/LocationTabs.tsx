@@ -9,7 +9,7 @@ export type Loc = { id: string; name: string; kind: LocationKind };
 export function useLocations(tenantId: string) {
   return useQuery({
     queryKey: ["locations", tenantId],
-    queryFn: () => must(supabase.from("locations").select("id,name,address,kind").eq("tenant_id", tenantId).order("created_at")) as Promise<(Loc & { address: string | null })[]>,
+    queryFn: () => must(supabase.from("locations").select("id,name,address,kind,ccnl").eq("tenant_id", tenantId).order("created_at")) as Promise<(Loc & { address: string | null })[]>,
   });
 }
 

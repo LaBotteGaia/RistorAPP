@@ -20,7 +20,7 @@ begin
         and not exists (select 1 from public.department_day_closures c where c.config_version_id = ver and c.department_id = sl.department_id and c.weekday = k + 1)
         and not exists (select 1 from public.schedule_weeks sw where sw.tenant_id = v_tenant and sw.work_group_id = dp.work_group_id and sw.week_start = p_week_start and sw.status = 'confirmed')
     loop
-      v_role := coalesce(s.role_id, (select r.id from public.roles r where r.department_id = s.department_id and r.archived_at is null order by r.is_critical desc, r.name limit 1));
+      v_role := coalesce(s.role_id, (select r.id from public.roles r where r.department_id = s.department_id order by r.is_critical desc, r.name limit 1));
       v_area := (select a.id from public.operational_areas a where a.department_id = s.department_id order by a.name limit 1);
       v_win := coalesce(s.service_window_id, (select w.id from public.service_windows w where w.location_id = p_location order by w.sort_order limit 1));
       continue when v_role is null or v_area is null or v_win is null;
