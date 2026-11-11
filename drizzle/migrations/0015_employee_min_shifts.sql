@@ -1,0 +1,1 @@
+ALTER TABLE public.employees ADD COLUMN min_shifts_week smallint CHECK (min_shifts_week IS NULL OR min_shifts_week >= 0);

@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { StepCard } from "@/components/wizard/StepCard";
 import { cn } from "@/lib/utils";
 
-type Emp = { id: string; full_name: string; active: boolean; contract_profile_id: string | null; max_shifts_week: number | null; max_shifts_by_window: Record<string, number> };
+type Emp = { id: string; full_name: string; active: boolean; contract_profile_id: string | null; min_shifts_week: number | null; max_shifts_week: number | null; max_shifts_by_window: Record<string, number> };
 type Loc = { id: string; name: string };
 type Role = { id: string; name: string; location_id: string; departments: { name: string } | null };
 type CP = { id: string; name: string; code: string; max_weekly_minutes: number | null };
@@ -34,7 +34,7 @@ export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: stri
     queryKey: key,
     queryFn: async () => {
       const [emps, locs, roles, cps, el, er, led, ct, prefs, wins] = await Promise.all([
-        must(supabase.from("employees").select("id,full_name,active,contract_profile_id,max_shifts_week,max_shifts_by_window").eq("tenant_id", tenantId).order("full_name")),
+        must(supabase.from("employees").select("id,full_name,active,contract_profile_id,min_shifts_week,max_shifts_week,max_shifts_by_window").eq("tenant_id", tenantId).order("full_name")),
         must(supabase.from("locations").select("id,name").eq("tenant_id", tenantId).order("created_at")),
         must(supabase.from("roles").select("id,name,location_id,departments(name)").eq("tenant_id", tenantId).is("archived_at", null).order("sort_order").order("name")),
         must(supabase.from("contract_profiles").select("id,name,code,max_weekly_minutes").eq("tenant_id", tenantId).order("name")),
@@ -120,7 +120,8 @@ export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: stri
               <span className="text-sm text-muted-foreground">Ferie {year}: <b className="text-foreground">{fmtH(bal("ferie"))} h</b> · Permessi: <b className="text-foreground">{fmtH(bal("permesso"))} h</b></span>
               <label className="ml-auto flex items-center gap-2 text-sm">Attivo<Switch checked={e.active} onCheckedChange={(v) => run(() => must(supabase.from("employees").update({ active: v }).eq("id", e.id)))} /></label>
             </div>
-            <ShiftLimits e={e} wins={d.wins} onSave={(week, byWin) => run(() => must(supabase.from("employees").update({ max_shifts_week: week, max_shifts_by_window: byWin }).eq("id", e.id)))} />
+            <ShiftLimits e={e} wins={d.wins} onSave={(week, byWin) => run(() => must(supabase.from("employees").update({ max_shifts_week: week, max_shifts_by_window: byWin }).eq("id", e.id)))}
+              onMin={(n) => run(() => must(supabase.from("employees").update({ min_shifts_week: n }).eq("id", e.id)))} />
             <PrefGrid prefs={d.prefs.filter((p) => p.employee_id === e.id)} wins={d.wins}
               onSet={(weekday, window_code, pref) => run(() => pref
                 ? must(supabase.from("employee_service_prefs").upsert({ tenant_id: tenantId, employee_id: e.id, weekday, window_code, pref }))
@@ -278,7 +279,7 @@ function PrefGrid({ prefs, wins, onSet }: { prefs: Pref[]; wins: [string, string
   );
 }
 
-function ShiftLimits({ e, wins, onSave }: { e: Emp; wins: [string, string][]; onSave: (week: number | null, byWin: Record<string, number>) => void }) {
+function ShiftLimits({ e, wins, onSave, onMin }: { e: Emp; wins: [string, string][]; onSave: (week: number | null, byWin: Record<string, number>) => void; onMin: (n: number | null) => void }) {
   const num = (v: string) => (v.trim() === "" ? null : Math.max(0, Math.round(Number(v))));
   const byWin = e.max_shifts_by_window ?? {};
   const setWin = (code: string, v: string) => {
@@ -299,6 +300,10 @@ function ShiftLimits({ e, wins, onSave }: { e: Emp; wins: [string, string][]; on
               onBlur={(x) => { if (num(x.target.value) !== (byWin[code] ?? null)) setWin(code, x.target.value); }} /></label>
         ))}
       </div>
+      <label className="mt-3 flex items-center gap-2 text-sm">Turni minimi a settimana
+        <Input key={`m${e.min_shifts_week}`} type="number" min={0} className="h-8 w-16" defaultValue={e.min_shifts_week ?? ""}
+          onBlur={(x) => { const n = num(x.target.value); if (n !== e.min_shifts_week) onMin(n); }} /></label>
+      <p className="mt-2 text-xs text-muted-foreground">Chi è sotto il minimo ha la precedenza. I massimi si superano solo se nessun altro può coprire il turno.</p>
     </div>
   );
 }
