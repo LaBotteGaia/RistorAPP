@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { autoAssign, eveningOverLimit, DEFAULT_RULES, eveningCapacityNeed, type ACand, type AShift } from "./autoassign";
+import { plannableMinutes, describe, expect, it } from "vitest";
+import { plannableMinutes, autoAssign, eveningOverLimit, DEFAULT_RULES, eveningCapacityNeed, type ACand, type AShift } from "./autoassign";
 
 const H = 3600000;
 const sh = (id: string, weekday: number, code: string, startH: number, endH: number, role = "cam"): AShift =>
@@ -232,5 +232,17 @@ describe("livelli di mansione e sere proporzionate", () => {
     const n = (id: string) => [...r.values()].filter((v) => v === id).length;
     expect(n("a")).toBeGreaterThan(n("b"));
     expect(n("b")).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("margine ore libere", () => {
+  it("toglie il margine del locale dai contratti fissi", () => {
+    expect(plannableMinutes(2400, false, null, { ...DEFAULT_RULES, marginHours: 3 })).toBe(2220);
+  });
+  it("il margine personale prevale su quello del locale", () => {
+    expect(plannableMinutes(2400, false, 0, { ...DEFAULT_RULES, marginHours: 3 })).toBe(2400);
+  });
+  it("nessun margine per chiamata e collaboratori", () => {
+    expect(plannableMinutes(1200, true, null, { ...DEFAULT_RULES, marginHours: 3 })).toBe(1200);
   });
 });

@@ -9,7 +9,7 @@ import { StepCard } from "./StepCard";
 import type { Loc } from "./LocationTabs";
 
 type BoolKey = "noCloseOpen" | "fairWeekends" | "rotate" | "weekendOff" | "balanceRemaining" | "noSplitKeyEvening";
-type NumKey = "minRestHours" | "maxDaysInRow" | "maxShiftsPerDay" | "minDaysOff";
+type NumKey = "minRestHours" | "maxDaysInRow" | "maxShiftsPerDay" | "minDaysOff" | "marginHours";
 const BOOLS: { k: BoolKey; l: string; h: string }[] = [
   { k: "noCloseOpen", l: "Chi chiude non apre", h: "Chi ha fatto l'ultimo turno del giorno non entra nel primo turno del giorno dopo (es. venerdì sera → niente apertura del sabato)." },
   { k: "fairWeekends", l: "Fine settimana a turno", h: "Venerdì sera, sabato e domenica vengono distribuiti in modo equo tra le persone." },
