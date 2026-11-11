@@ -36,7 +36,7 @@ export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: stri
       const [emps, locs, roles, cps, el, er, led, ct, prefs, wins] = await Promise.all([
         must(supabase.from("employees").select("id,full_name,active,contract_profile_id").eq("tenant_id", tenantId).order("full_name")),
         must(supabase.from("locations").select("id,name").eq("tenant_id", tenantId).order("created_at")),
-        must(supabase.from("roles").select("id,name,location_id,departments(name)").eq("tenant_id", tenantId).is("archived_at", null).order("name")),
+        must(supabase.from("roles").select("id,name,location_id,departments(name)").eq("tenant_id", tenantId).is("archived_at", null).order("sort_order").order("name")),
         must(supabase.from("contract_profiles").select("id,name,code,max_weekly_minutes").eq("tenant_id", tenantId).order("name")),
         must(supabase.from("employee_locations").select("employee_id,location_id").eq("tenant_id", tenantId)),
         must(supabase.from("employee_roles").select("employee_id,role_id,is_primary").eq("tenant_id", tenantId)),
