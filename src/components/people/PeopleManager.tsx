@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { StepCard } from "@/components/wizard/StepCard";
 import { cn } from "@/lib/utils";
 
-type Emp = { id: string; full_name: string; active: boolean; contract_profile_id: string | null; min_shifts_week: number | null; max_shifts_week: number | null; max_shifts_by_window: Record<string, number>; split_pref: string };
+type Emp = { id: string; full_name: string; active: boolean; contract_profile_id: string | null; min_shifts_week: number | null; max_shifts_week: number | null; max_shifts_by_window: Record<string, number>; split_pref: string; hour_margin_min: number | null };
 type Loc = { id: string; name: string };
 type Role = { id: string; name: string; location_id: string; departments: { name: string } | null };
 type CP = { id: string; name: string; code: string; max_weekly_minutes: number | null };
@@ -34,7 +34,7 @@ export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: stri
     queryKey: key,
     queryFn: async () => {
       const [emps, locs, roles, cps, el, er, led, ct, prefs, wins] = await Promise.all([
-        must(supabase.from("employees").select("id,full_name,active,contract_profile_id,min_shifts_week,max_shifts_week,max_shifts_by_window,split_pref").eq("tenant_id", tenantId).order("full_name")),
+        must(supabase.from("employees").select("id,full_name,active,contract_profile_id,min_shifts_week,max_shifts_week,max_shifts_by_window,split_pref,hour_margin_min").eq("tenant_id", tenantId).order("full_name")),
         must(supabase.from("locations").select("id,name").eq("tenant_id", tenantId).order("created_at")),
         must(supabase.from("roles").select("id,name,location_id,departments(name)").eq("tenant_id", tenantId).is("archived_at", null).order("sort_order").order("name")),
         must(supabase.from("contract_profiles").select("id,name,code,max_weekly_minutes").eq("tenant_id", tenantId).order("name")),
@@ -127,7 +127,8 @@ export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: stri
               <label className="ml-auto flex items-center gap-2 text-sm">Attivo<Switch checked={e.active} onCheckedChange={(v) => run(() => must(supabase.from("employees").update({ active: v }).eq("id", e.id)))} /></label>
             </div>
             <ShiftLimits e={e} wins={d.wins} onSave={(week, byWin) => run(() => must(supabase.from("employees").update({ max_shifts_week: week, max_shifts_by_window: byWin }).eq("id", e.id)))}
-              onMin={(n) => run(() => must(supabase.from("employees").update({ min_shifts_week: n }).eq("id", e.id)))} />
+              onMin={(n) => run(() => must(supabase.from("employees").update({ min_shifts_week: n }).eq("id", e.id)))}
+              onMargin={(m) => run(() => must(supabase.from("employees").update({ hour_margin_min: m }).eq("id", e.id)))} />
             <div className="mt-4 rounded-lg bg-muted/40 p-3">
               <p className="text-sm font-semibold text-foreground">Turni singoli o spezzati</p>
               <p className="text-xs text-muted-foreground">Spezzato = pranzo e cena nello stesso giorno. La preferenza viene favorita nell'assegnazione automatica, senza bloccare.</p>
@@ -307,7 +308,7 @@ function PrefGrid({ prefs, wins, onSet }: { prefs: Pref[]; wins: [string, string
   );
 }
 
-function ShiftLimits({ e, wins, onSave, onMin }: { e: Emp; wins: [string, string][]; onSave: (week: number | null, byWin: Record<string, number>) => void; onMin: (n: number | null) => void }) {
+function ShiftLimits({ e, wins, onSave, onMin }: { e: Emp; wins: [string, string][]; onSave: (week: number | null, byWin: Record<string, number>) => void; onMin: (n: number | null) => void; onMargin: (m: number | null) => void }) {
   const num = (v: string) => (v.trim() === "" ? null : Math.max(0, Math.round(Number(v))));
   const byWin = e.max_shifts_by_window ?? {};
   const setWin = (code: string, v: string) => {
@@ -331,6 +332,10 @@ function ShiftLimits({ e, wins, onSave, onMin }: { e: Emp; wins: [string, string
       <label className="mt-3 flex items-center gap-2 text-sm">Turni minimi a settimana
         <Input key={`m${e.min_shifts_week}`} type="number" min={0} className="h-8 w-16" defaultValue={e.min_shifts_week ?? ""}
           onBlur={(x) => { const n = num(x.target.value); if (n !== e.min_shifts_week) onMin(n); }} /></label>
+      <label className="mt-3 flex items-center gap-2 text-sm">Margine ore libere (personale)
+        <Input key={`g${e.hour_margin_min}`} inputMode="decimal" className="h-8 w-16" placeholder="locale" defaultValue={e.hour_margin_min == null ? "" : String(e.hour_margin_min / 60).replace(".", ",")}
+          onBlur={(x) => { const v = x.target.value.trim().replace(",", "."); const m = v === "" || isNaN(Number(v)) ? null : Math.max(0, Math.round(Number(v) * 60)); if (m !== e.hour_margin_min) onMargin(m); }} /></label>
+      <p className="mt-1 text-xs text-muted-foreground">Ore del contratto lasciate libere per le uscite variabili. Vuoto = margine del locale. Non vale per chiamata e collaboratori.</p>
       <p className="mt-2 text-xs text-muted-foreground">Chi è sotto il minimo ha la precedenza. I massimi si superano solo se nessun altro può coprire il turno.</p>
     </div>
   );
