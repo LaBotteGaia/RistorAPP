@@ -31,6 +31,36 @@ export const withDefaults = (r: unknown): ScheduleRules => {
   return { ...o, keyRoles: o.keyRoles ?? {} };
 };
 
+/**
+ * Tetto serale di una persona: quello della sua mansione principale se è figura chiave,
+ * altrimenti quello della mansione chiave del turno. Vale su tutte le sere della settimana, qualunque mansione.
+ */
+export const eveningCap = (rules: ScheduleRules, roles: { role_id: string; primary: boolean }[], slotRole?: string): number => {
+  const prim = roles.find((r) => r.primary);
+  const pc = prim ? rules.keyRoles?.[prim.role_id]?.maxEvenings ?? 0 : 0;
+  if (pc > 0) return pc;
+  return slotRole ? rules.keyRoles?.[slotRole]?.maxEvenings ?? 0 : 0;
+};
+
+/** Turni serali oltre il tetto della persona (id turno), in ordine cronologico. Per evidenziare tabella e report. */
+export function eveningOverLimit(shifts: { id: string; employee_id: string | null; role_id: string; window_code: string | null; start: number }[],
+  rules: ScheduleRules, rolesOf: (employeeId: string) => { role_id: string; primary: boolean }[]): Set<string> {
+  const out = new Set<string>();
+  const by = new Map<string, typeof shifts>();
+  for (const s of shifts) if (s.employee_id && s.window_code && EVENING.has(s.window_code)) by.set(s.employee_id, [...(by.get(s.employee_id) ?? []), s]);
+  for (const [e, list] of by) {
+    const roles = rolesOf(e);
+    const prim = roles.find((r) => r.primary);
+    const pc = prim ? rules.keyRoles?.[prim.role_id]?.maxEvenings ?? 0 : 0;
+    const sorted = [...list].sort((a, b) => a.start - b.start);
+    if (pc > 0) sorted.slice(pc).forEach((x) => out.add(x.id));
+    else for (const [rid, kr] of Object.entries(rules.keyRoles ?? {})) {
+      if (kr.maxEvenings > 0) sorted.filter((x) => x.role_id === rid).slice(kr.maxEvenings).forEach((x) => out.add(x.id));
+    }
+  }
+  return out;
+}
+
 /** Persone minime per coprire le sere aperte con il tetto serale indicato. */
 export const eveningCapacityNeed = (openEvenings: number, maxEvenings: number) => (maxEvenings > 0 ? Math.ceil(openEvenings / maxEvenings) : openEvenings > 0 ? 1 : 0);
 
@@ -86,7 +116,7 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
   // Fase 1: mansioni chiave; fase 2: tutte le altre.
   for (const s of [...shifts].filter((x) => !x.employee_id).sort((a, b) => Number(isKey(b)) - Number(isKey(a)) || a.start - b.start)) {
     const dur = (s.end - s.start) / 60000;
-    const ok = cands.filter((c) => {
+    const pick = (strict: boolean) => cands.filter((c) => {
       if (!c.roles.some((r) => r.role_id === s.role_id)) return false;
       if (c.prefs.some((p) => p.pref === "never" && matches(p, s))) return false;
       const mine = load.get(c.id) ?? [];
@@ -98,10 +128,15 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
       const wl = s.window_code ? c.maxShiftsByWindow?.[s.window_code] : undefined;
       if (wl != null && thisWeek.filter((x) => x.window_code === s.window_code).length >= wl) return false;
       const sameDay = mine.filter((x) => x.weekday === s.weekday);
+      if (strict && isEve(s)) {
+        const cap = eveningCap(rules, c.roles, s.role_id);
+        const prim = c.roles.find((r) => r.primary);
+        const primCap = prim ? rules.keyRoles?.[prim.role_id]?.maxEvenings ?? 0 : 0;
+        // tetto della mansione principale: conta tutte le sere; altrimenti solo le sere nella mansione chiave del turno
+        const counted = primCap > 0 ? thisWeek.filter(isEve) : thisWeek.filter((x) => isEve(x) && x.role_id === s.role_id);
+        if (cap > 0 && counted.length >= cap) return false;
+      }
       if (isKey(s)) {
-        const kr = rules.keyRoles[s.role_id]!;
-        const keyMine = thisWeek.filter((x) => isKey(x));
-        if (kr.maxEvenings > 0 && isEve(s) && keyMine.filter(isEve).length >= kr.maxEvenings) return false;
         if (rules.noSplitKeyEvening && sameDay.some((x) => isKey(x) && isEve(x) !== isEve(s))) return false;
       }
       if (rules.maxShiftsPerDay > 0 && sameDay.length >= rules.maxShiftsPerDay) return false;
@@ -115,6 +150,9 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
       }
       return true;
     });
+    // Oltre il tetto serale solo in caso limite: se nessuno è disponibile entro il tetto.
+    let ok = pick(true);
+    if (!ok.length) ok = pick(false);
     const weOff = (c: ACand) => {
       if (!rules.weekendOff || (s.weekday !== 5 && s.weekday !== 6)) return 0;
       const other = s.weekday === 5 ? 6 : 5;
