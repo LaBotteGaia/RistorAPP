@@ -1287,6 +1287,18 @@ export type Database = {
           full_name: string
         }[]
       }
+      team_shift_changes: {
+        Args: { p_tenant: string; p_week_start: string; p_work_group: string }
+        Returns: {
+          action: string
+          after_row: Json
+          before_row: Json
+          changed_at: string
+          changed_by: string
+          id: number
+          shift_id: string
+        }[]
+      }
     }
     Enums: {
       change_reason: "ferie" | "permesso" | "malattia" | "altro"

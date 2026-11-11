@@ -8,6 +8,13 @@
       "when": 1794409278219,
       "tag": "0000_schema_v4_turni_ferie",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794409292165,
+      "tag": "0001_lead_changes_without_reason",
+      "breakpoints": true
     }
   ]
 }
