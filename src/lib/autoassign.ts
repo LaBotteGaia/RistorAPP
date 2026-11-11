@@ -9,6 +9,13 @@ export type ACand = {
   minShifts?: number | null; // turni minimi a settimana (precedenza finché non raggiunti)
   maxShiftsByWindow?: Record<string, number>; // per fascia (codice)
   busy: { start: number; end: number }[]; // ferie/permessi approvati
+  flexible?: boolean; // a chiamata/collaboratori/tirocinanti: ore solo indicative, riempiono i buchi per ultimi
+};
+/** Inquadramenti con ore indicative: subentrano dopo i contratti a ore e possono sforare. */
+export const FLEXIBLE_KINDS = new Set(["chiamata", "collaborazione_coordinata", "collaboratore_familiare", "tirocinante", "stagista"]);
+/** Soglia oltre la quale ogni turno in più pesa sempre di più (livellamento verso il basso). */
+export const LEVEL_SHIFTS = 5;
+const _unused = {
 };
 
 /** Regole standard di rotazione, impostate per locale nella struttura operativa. */
@@ -122,7 +129,8 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
   const keyCovered = (role: string, s: AShift) => shifts.some((x) => x.id !== s.id && x.role_id === role && x.weekday === s.weekday &&
     x.window_code === s.window_code && (x.employee_id || out.has(x.id)));
   // Fase 1: mansioni chiave; fase 2: tutte le altre.
-  for (const s of [...shifts].filter((x) => !x.employee_id).sort((a, b) => Number(isKey(b)) - Number(isKey(a)) || a.start - b.start)) {
+  // Fase 1: mansioni chiave; poi turni più lunghi prima, a parità in ordine cronologico.
+  for (const s of [...shifts].filter((x) => !x.employee_id).sort((a, b) => Number(isKey(b)) - Number(isKey(a)) || (b.end - b.start) - (a.end - a.start) || a.start - b.start)) {
     cur = s;
     const dur = (s.end - s.start) / 60000;
     const pick = (strict: boolean) => cands.filter((c) => {
@@ -131,7 +139,7 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
       const mine = load.get(c.id) ?? [];
       const overlap = (x: { start: number; end: number }) => x.start < s.end && s.start < x.end;
       if (c.busy.some(overlap) || mine.some(overlap)) return false;
-      if (c.weeklyLimitMin != null && (mins.get(c.id) ?? 0) + dur > c.weeklyLimitMin) return false;
+      if (c.weeklyLimitMin != null && (strict || !c.flexible) && (mins.get(c.id) ?? 0) + dur > c.weeklyLimitMin) return false;
       const thisWeek = mine.filter((x) => x.weekday >= 0 && x.weekday <= 6);
       if (strict && c.maxShifts != null && thisWeek.length >= c.maxShifts) return false;
       const wl = s.window_code ? c.maxShiftsByWindow?.[s.window_code] : undefined;
@@ -171,7 +179,13 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
       return (load.get(c.id) ?? []).some((x) => x.weekday === other) ? 25 + weWorkedLast(c.id) * 10 : weWorkedLast(c.id) * 10;
     };
     const below = (c: ACand) => c.minShifts != null && (load.get(c.id) ?? []).filter((x) => x.weekday >= 0 && x.weekday <= 6).length < c.minShifts;
+    const nWeek = (c: ACand) => (load.get(c.id) ?? []).filter((x) => x.weekday >= 0 && x.weekday <= 6).length;
+    const over = (c: ACand) => Math.max(0, nWeek(c) + 1 - LEVEL_SHIFTS);
     const score = (c: ACand) =>
+      // contratti a ore prima, a chiamata/collaboratori come riempitivi (ma la mansione chiave principale resta prioritaria)
+      (c.flexible ? -350 : 0) -
+      // livellamento: penalità crescente oltre la soglia, e lieve preferenza per chi ha meno presenze
+      over(c) * over(c) * 120 - nWeek(c) * 8 +
       (below(c) ? 500 : 0) +
       (c.prefs.some((p) => p.pref === "always" && matches(p, s)) ? 1000 : 0) +
       // la mansione principale prevale su rotazione e monte ore; le figure chiave restano libere per il loro ruolo
@@ -180,7 +194,7 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
       (rules.rotate && lastWeek(c.id, s) ? 30 : 0) -
       (rules.fairWeekends && isWeekend(s) ? (wkend.get(c.id) ?? 0) * 20 : 0) -
       weOff(c) +
-      (rules.balanceRemaining && c.weeklyLimitMin != null ? (c.weeklyLimitMin - (mins.get(c.id) ?? 0)) / 60 * 3 : -(mins.get(c.id) ?? 0) / 60);
+      (rules.balanceRemaining && c.weeklyLimitMin != null && !c.flexible ? (c.weeklyLimitMin - (mins.get(c.id) ?? 0)) / 60 * 3 : -(mins.get(c.id) ?? 0) / 60);
     const best = ok.sort((a, b) => score(b) - score(a))[0];
     if (best) { out.set(s.id, best.id); book(best.id, s, true); }
   }
