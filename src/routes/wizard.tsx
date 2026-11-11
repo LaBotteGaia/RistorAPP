@@ -105,7 +105,7 @@ function WizardPage() {
               <div className="flex flex-wrap items-center justify-end gap-3">
                 {reached > 6 && <span className="font-medium text-primary">Configurazione completata.</span>}
                 {reached > 6
-                  ? <Button asChild><Link to="/persone">Vai all'anagrafica</Link></Button>
+                  ? <Button asChild><Link to="/planning">Vai al planning</Link></Button>
                   : <Button onClick={() => advance(6)}>Completa la configurazione</Button>}
               </div>
             </div>
