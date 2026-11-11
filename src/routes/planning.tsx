@@ -75,7 +75,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
   const hasShifts = !!d?.shifts.length;
   // Turni serali oltre il tetto della persona: evidenziati in tabella e report (non in stampa).
   const over = d ? eveningOverLimit(d.shifts.map((s) => ({ id: s.id, employee_id: s.employee_id, role_id: s.role_id, window_code: s.service_windows?.code ?? null, start: Date.parse(s.starts_at) })),
-    d.rules, (e) => d.er.filter((x) => x.employee_id === e).map((x) => ({ role_id: x.role_id, primary: x.is_primary }))) : new Set<string>();
+    d.rules ?? withDefaults(null), (e) => d.er.filter((x) => x.employee_id === e).map((x) => ({ role_id: x.role_id, primary: x.is_primary }))) : new Set<string>();
   const anyConfirmed = groups.some((g) => confirmed(g.id));
 
   const SHIFT_COLS = "id,service_window_id,role_id,employee_id,service_date,starts_at,ends_at,status,roles(name,department_id,sort_order,departments(name,work_group_id)),service_windows(label,code)";

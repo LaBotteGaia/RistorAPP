@@ -36,6 +36,7 @@ export const withDefaults = (r: unknown): ScheduleRules => {
  * altrimenti quello della mansione chiave del turno. Vale su tutte le sere della settimana, qualunque mansione.
  */
 export const eveningCap = (rules: ScheduleRules, roles: { role_id: string; primary: boolean }[], slotRole?: string): number => {
+  if (!rules) return 0;
   const prim = roles.find((r) => r.primary);
   const pc = prim ? rules.keyRoles?.[prim.role_id]?.maxEvenings ?? 0 : 0;
   if (pc > 0) return pc;
@@ -46,6 +47,7 @@ export const eveningCap = (rules: ScheduleRules, roles: { role_id: string; prima
 export function eveningOverLimit(shifts: { id: string; employee_id: string | null; role_id: string; window_code: string | null; start: number }[],
   rules: ScheduleRules, rolesOf: (employeeId: string) => { role_id: string; primary: boolean }[]): Set<string> {
   const out = new Set<string>();
+  if (!rules) return out;
   const by = new Map<string, typeof shifts>();
   for (const s of shifts) if (s.employee_id && s.window_code && EVENING.has(s.window_code)) by.set(s.employee_id, [...(by.get(s.employee_id) ?? []), s]);
   for (const [e, list] of by) {
