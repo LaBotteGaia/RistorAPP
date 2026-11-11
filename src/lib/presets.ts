@@ -36,31 +36,36 @@ export const PRESET_WINDOWS: Record<LocationKind, WindowPreset[]> = {
   pizzeria: [W.pranzo, { ...W.cena, open: "18:30", close: "01:30" }],
 };
 
-export type RolePreset = { code: string; name: string; offset: number; critical?: boolean; heavy?: boolean };
+export type RolePreset = { code: string; name: string; offset: number; start: number; critical?: boolean; heavy?: boolean };
 export const PRESET_ROLES: Record<WorkGroupCode, RolePreset[]> = {
   cucina: [
-    { code: "chef", name: "Chef", offset: -30, critical: true },
-    { code: "aiuto_cuoco", name: "Aiuto cuoco", offset: 0 },
-    { code: "lavapiatti", name: "Lavapiatti", offset: 45, heavy: true },
+    { code: "chef", name: "Chef", offset: -30, start: -120, critical: true },
+    { code: "aiuto_cuoco", name: "Aiuto cuoco", offset: 0, start: -90 },
+    { code: "lavapiatti", name: "Lavapiatti", offset: 45, start: -30, heavy: true },
   ],
   sala: [
-    { code: "resp_sala", name: "Responsabile di sala", offset: 30, critical: true },
-    { code: "cameriere", name: "Cameriere", offset: 30, heavy: true },
-    { code: "cassa", name: "Cassa e sala", offset: 30 },
+    { code: "resp_sala", name: "Responsabile di sala", offset: 30, start: -60, critical: true },
+    { code: "cameriere", name: "Cameriere", offset: 30, start: -30, heavy: true },
+    { code: "cassa", name: "Cassa e sala", offset: 30, start: -15 },
   ],
   pizzeria: [
-    { code: "pizzaiolo", name: "Pizzaiolo", offset: -15, critical: true },
-    { code: "aiuto_pizzaiolo", name: "Aiuto pizzaiolo", offset: 0 },
+    { code: "pizzaiolo", name: "Pizzaiolo", offset: -15, start: -90, critical: true },
+    { code: "aiuto_pizzaiolo", name: "Aiuto pizzaiolo", offset: 0, start: -60 },
   ],
   bar: [
-    { code: "barista", name: "Barista", offset: 15 },
-    { code: "barista_colazioni", name: "Barista colazioni", offset: 0 },
+    { code: "barista", name: "Barista", offset: 15, start: -30 },
+    { code: "barista_colazioni", name: "Barista colazioni", offset: 0, start: -30 },
   ],
 };
 
 export const OFFSET_MIN = -60;
 export const OFFSET_MAX = 60;
 export const OFFSET_STEP = 15;
+/** Ingresso rispetto all'apertura della fascia: negativo = prima dell'apertura. */
+export const START_OFFSET_MIN = -180;
+export const START_OFFSET_MAX = 60;
+
+export const WEEKDAYS = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"] as const;
 
 /** Un orario sotto la soglia di rollover appartiene al giorno operativo precedente. */
 export function crossesMidnight(open: string, close: string): boolean {
@@ -76,6 +81,6 @@ export const WIZARD_STEPS = [
   { n: 2, title: "Struttura operativa" },
   { n: 3, title: "Mansioni e deflusso" },
   { n: 4, title: "Contratti e regole" },
-  { n: 5, title: "Presidio minimo" },
+  { n: 5, title: "Settimana tipo" },
   { n: 6, title: "Persone, ferie e verifica" },
 ] as const;
