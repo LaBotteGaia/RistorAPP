@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CalendarRange, ChevronLeft, ChevronRight, Lock, Pencil, Plus, RefreshCw, Sparkles, Trash2, Wand2 } from "lucide-react";
+import { CalendarRange, ChevronLeft, ChevronRight, Lock, Pencil, Plus, RefreshCw, Sparkles, Trash2, Wand2, FileText } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { must } from "@/lib/db";
 import { WEEKDAYS, vacationYear } from "@/lib/presets";
@@ -13,6 +13,7 @@ import { LocationTabs, useLocations } from "@/components/wizard/LocationTabs";
 import { Button } from "@/components/ui/button";
 import type { Tenant } from "@/routes/wizard";
 import { cn } from "@/lib/utils";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/planning")({
   head: () => ({
@@ -42,6 +43,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
   const [week, setWeek] = useState(() => mondayOf(new Date()));
   const [reason, setReason] = useState<Reason>("altro");
   const [note, setNote] = useState("");
+  const [report, setReport] = useState<string | null>(null);
   const key = ["planning", loc?.id, week];
   const q = useQuery({
     queryKey: key, enabled: !!loc,
@@ -283,7 +285,61 @@ function Planning({ tenant }: { tenant: Tenant }) {
           </section>
         );
       })}
+      {d && report && (() => {
+        const g = groups.find((x) => x.id === report);
+        return (
+          <WeekReport open name={g?.name ?? ""} confirmedWeek={confirmed(report)} wins={d.wins} emps={d.emps}
+            shifts={d.shifts.filter((s) => s.roles?.departments?.work_group_id === report)}
+            onClose={() => setReport(null)} onConfirm={() => { confirm(report); setReport(null); }} />
+        );
+      })()}
     </div>
+  );
+}
+
+function WeekReport({ open, name, confirmedWeek, wins, emps, shifts, onClose, onConfirm }: { open: boolean; name: string; confirmedWeek: boolean;
+  wins: { id: string; label: string }[]; emps: { id: string; full_name: string }[]; shifts: Shift[]; onClose: () => void; onConfirm: () => void }) {
+  const winIds = [...wins.map((w) => w.id), null];
+  const winLabel = (id: string | null) => wins.find((w) => w.id === id)?.label ?? "Senza fascia";
+  const usedWins = winIds.filter((id) => shifts.some((s) => (s.service_window_id ?? null) === id));
+  const hrs = (m: number) => (m / 60).toLocaleString("it-IT", { maximumFractionDigits: 2 });
+  const mins = (s: Shift) => (Date.parse(s.ends_at) - Date.parse(s.starts_at)) / 60000;
+  const t = (iso: string) => new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+  const people = emps.map((e) => ({ e, list: shifts.filter((s) => s.employee_id === e.id).sort((a, b) => a.starts_at.localeCompare(b.starts_at)) }))
+    .filter((p) => p.list.length).sort((a, b) => a.e.full_name.localeCompare(b.e.full_name));
+  const free = shifts.filter((s) => !s.employee_id);
+  return (
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
+        <DialogHeader><DialogTitle className="font-display text-2xl">Report {name}</DialogTitle></DialogHeader>
+        {free.length > 0 && <p className="text-sm text-destructive">{free.length} turni senza persona</p>}
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead><tr className="border-b text-left text-xs uppercase text-muted-foreground">
+              <th className="py-2 pr-3">Persona</th>
+              {usedWins.map((id) => <th key={id ?? "none"} className="px-2 text-center">{winLabel(id)}</th>)}
+              <th className="px-2 text-center">Turni</th><th className="px-2 text-right">Ore</th>
+            </tr></thead>
+            <tbody>
+              {people.map(({ e, list }) => (
+                <tr key={e.id} className="border-b align-top">
+                  <td className="py-2 pr-3"><p className="font-medium">{e.full_name}</p>
+                    <p className="text-xs text-muted-foreground">{list.map((s) => `${WEEKDAYS[(new Date(s.service_date + "T12:00:00").getDay() + 6) % 7]?.slice(0, 3)} ${winLabel(s.service_window_id ?? null)} ${t(s.starts_at)}–${t(s.ends_at)}`).join(" · ")}</p></td>
+                  {usedWins.map((id) => <td key={id ?? "none"} className="px-2 text-center">{list.filter((s) => (s.service_window_id ?? null) === id).length || "—"}</td>)}
+                  <td className="px-2 text-center font-semibold">{list.length}</td>
+                  <td className="px-2 text-right font-semibold">{hrs(list.reduce((a, s) => a + mins(s), 0))}</td>
+                </tr>
+              ))}
+              {people.length === 0 && <tr><td className="py-4 text-muted-foreground" colSpan={usedWins.length + 3}>Nessuna persona assegnata.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="outline" onClick={onClose}><Pencil className="mr-2 h-3.5 w-3.5" />Torna a modificare</Button>
+          {!confirmedWeek && <Button onClick={onConfirm}>Conferma settimana</Button>}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
