@@ -90,7 +90,7 @@ function LocationRoles({ tenantId, loc }: { tenantId: string; loc: Loc }) {
                   <Button variant="ghost" size="icon" className="h-7 w-7" disabled={i === 0} aria-label={`Sposta su ${r.name}`} onClick={() => run(() => reorder(list, i, i - 1))}><ChevronUp className="h-4 w-4" /></Button>
                   <Button variant="ghost" size="icon" className="h-7 w-7" disabled={i === list.length - 1} aria-label={`Sposta giù ${r.name}`} onClick={() => run(() => reorder(list, i, i + 1))}><ChevronDown className="h-4 w-4" /></Button>
                 </div>
-                <div className="flex-1"><RoleRow role={r} offset={offs.find((o) => o.role_id === r.id)?.end_offset_min ?? 0} start={offs.find((o) => o.role_id === r.id)?.start_offset_min ?? 0} run={run} setOffset={setOffset} /></div>
+                <div className="flex-1"><RoleRow key={r.id + r.name} role={r} run={run} /></div>
                 </div>
               ))}
             </div>
@@ -102,30 +102,14 @@ function LocationRoles({ tenantId, loc }: { tenantId: string; loc: Loc }) {
   );
 }
 
-function RoleRow({ role, offset, start, run, setOffset }: { role: Role; offset: number; start: number; run: RunFn; setOffset: (id: string, p: Patch) => Promise<void> }) {
-  const [v, setV] = useState(offset);
-  const [s, setS] = useState(start);
-  const label = v === 0 ? "alla chiusura" : v < 0 ? `${-v} min prima` : `${v} min dopo`;
-  const sLabel = s === 0 ? "all'apertura" : s < 0 ? `${-s} min prima dell'apertura` : `${s} min dopo l'apertura`;
+function RoleRow({ role, run }: { role: Role; run: RunFn }) {
+  const [name, setName] = useState(role.name);
+  const save = () => { const n = name.trim(); if (!n) { setName(role.name); return; } if (n !== role.name) run(() => must(supabase.from("roles").update({ name: n }).eq("id", role.id))); };
   return (
-    <div className="grid items-center gap-4 rounded-lg border bg-background p-4 md:grid-cols-[180px_1fr_auto_auto_auto]">
-      <span className="font-medium text-foreground">{role.name}</span>
-      <div className="space-y-3">
-        <div>
-          <Slider aria-label={`Inizio turno ${role.name}`} min={START_OFFSET_MIN} max={START_OFFSET_MAX} step={OFFSET_STEP} value={[s]}
-            onValueChange={([x]) => setS(x ?? 0)} onValueCommit={([x]) => run(() => setOffset(role.id, { start_offset_min: x ?? 0 }))} />
-          <p className="mt-1 text-xs text-muted-foreground">Ingresso: {sLabel}</p>
-        </div>
-        <div>
-        <Slider aria-label={`Fine turno ${role.name}`} min={OFFSET_MIN} max={OFFSET_MAX} step={OFFSET_STEP} value={[v]}
-          onValueChange={([x]) => setV(x ?? 0)} onValueCommit={([x]) => run(() => setOffset(role.id, { end_offset_min: x ?? 0 }))} />
-        <p className="mt-1 text-xs text-muted-foreground">Fine turno: {label}</p>
-        </div>
-      </div>
-      <label className="flex items-center gap-2 text-sm"><Switch checked={role.is_critical}
-        onCheckedChange={(c) => run(() => must(supabase.from("roles").update({ is_critical: c }).eq("id", role.id)))} />Critica</label>
-      <label className="flex items-center gap-2 text-sm"><Switch checked={role.is_heavy}
-        onCheckedChange={(c) => run(() => must(supabase.from("roles").update({ is_heavy: c }).eq("id", role.id)))} />Pesante</label>
+    <div className="flex items-center gap-2 rounded-lg border bg-background p-3">
+      <Pencil className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+      <Input aria-label={`Nome mansione ${role.name}`} value={name} onChange={(e) => setName(e.target.value)} onBlur={save}
+        onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} className="flex-1 font-medium" />
       <Button variant="ghost" size="icon" aria-label={`Elimina ${role.name}`} onClick={() => { if (confirm(`Eliminare la mansione ${role.name}? Verrà tolta anche dalle schede delle persone.`)) run(async () => { const { error } = await supabase.rpc("delete_role", { p_role: role.id }); if (error) throw error; }); }}><X className="h-4 w-4" /></Button>
     </div>
   );
