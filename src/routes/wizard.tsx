@@ -99,8 +99,9 @@ function WizardPage() {
             <div className="rounded-xl border border-dashed bg-card p-10 text-center">
               <h2 className="font-display text-2xl text-foreground">{WIZARD_STEPS[current - 1]?.title}</h2>
               <p className="mx-auto mt-3 max-w-md text-muted-foreground">
-                Questo passo arriva dopo la verifica della struttura dei gruppi di lavoro. I dati sono già pronti nel database.
+                Questa schermata non è ancora pronta. Puoi proseguire e tornarci più avanti: nulla di quanto configurato va perso.
               </p>
+              {current === 4 && <Button className="mt-6" onClick={() => advance(4)}>Prosegui al passo 5</Button>}
             </div>
           )}
         </section>
