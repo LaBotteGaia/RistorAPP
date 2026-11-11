@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CalendarRange, ChevronLeft, ChevronRight, Lock, Plus, RefreshCw, Sparkles, Trash2, Wand2 } from "lucide-react";
+import { CalendarRange, ChevronLeft, ChevronRight, Lock, Pencil, Plus, RefreshCw, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { must } from "@/lib/db";
 import { WEEKDAYS, vacationYear } from "@/lib/presets";
@@ -246,7 +246,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
                 {shifts.length > 0 && <Button size="sm" onClick={() => confirm(g.id)}>Conferma settimana</Button>}
               </div>}
             </div>
-            <div className="mt-4 grid gap-3 md:grid-cols-7">
+            <div className="mt-4 overflow-x-auto pb-2"><div className="grid min-w-max grid-cols-[repeat(7,minmax(10.5rem,1fr))] gap-3">
               {WEEKDAYS.map((name, i) => {
                 const day = addDays(week, i);
                 const list = shifts.filter((s) => s.service_date === day);
@@ -258,18 +258,8 @@ function Planning({ tenant }: { tenant: Tenant }) {
                       {list.map((s) => {
                         const eligible = d.emps.filter((e) => d.er.some((x) => x.employee_id === e.id && x.role_id === s.role_id) && d.el.some((x) => x.employee_id === e.id));
                         return (
-                          <div key={s.id} className={cn("rounded-md border p-2 text-xs", s.employee_id ? "bg-background" : "border-destructive/50 bg-destructive/5")}>
-                            <div className="flex items-start justify-between gap-1">
-                              <TimeRange key={s.starts_at + s.ends_at} start={hhmm(s.starts_at)} end={hhmm(s.ends_at)} onSave={(a, b) => setTimes(s, a, b)} />
-                              <button aria-label="Elimina turno" className="text-muted-foreground hover:text-destructive" onClick={() => change(s, "delete")}><Trash2 className="h-3.5 w-3.5" /></button>
-                            </div>
-                            <p className="text-muted-foreground">{s.service_windows?.label} · {s.roles?.name}</p>
-                            <select aria-label={`Persona ${s.roles?.name} ${name}`} className="mt-1 w-full rounded border bg-card px-1 py-0.5" value={s.employee_id ?? ""}
-                              onChange={(e) => change(s, "update", { employee_id: e.target.value || null })}>
-                              <option value="">— libero —</option>
-                              {eligible.map((e) => <option key={e.id} value={e.id}>{e.full_name}</option>)}
-                            </select>
-                          </div>
+                          <ShiftCard key={s.id} s={s} day={name} eligible={eligible} onAssign={(eid) => change(s, "update", { employee_id: eid })}
+                            onTimes={(a, b) => setTimes(s, a, b)} onDelete={() => change(s, "delete")} />
                         );
                       })}
                       <AddShift roles={d.roles.filter((r) => r.departments?.work_group_id === g.id)} wins={d.wins} onAdd={(f) => addShift(g.id, day, f)} />
@@ -277,7 +267,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
                   </div>
                 );
               })}
-            </div>
+            </div></div>
           </section>
         );
       })}
@@ -286,6 +276,33 @@ function Planning({ tenant }: { tenant: Tenant }) {
 }
 
 function fmtDay(iso: string) { return new Date(iso + "T12:00:00").toLocaleDateString("it-IT", { day: "numeric", month: "short" }); }
+
+function ShiftCard({ s, day, eligible, onAssign, onTimes, onDelete }: { s: Shift; day: string; eligible: { id: string; full_name: string }[];
+  onAssign: (eid: string | null) => void; onTimes: (a: string, b: string) => void; onDelete: () => void }) {
+  const [edit, setEdit] = useState(false);
+  return (
+    <div className={cn("rounded-md border p-2.5 text-sm", s.employee_id ? "bg-background" : "border-destructive/50 bg-destructive/5", edit && "ring-2 ring-primary")}>
+      <div className="flex items-center justify-between gap-1">
+        {edit ? <TimeRange key={s.starts_at + s.ends_at} start={hhmm(s.starts_at)} end={hhmm(s.ends_at)} onSave={onTimes} />
+          : <span className="font-semibold text-foreground">{hhmm(s.starts_at)}–{hhmm(s.ends_at)}</span>}
+        <button aria-label={edit ? "Chiudi modifica" : "Modifica turno"} className={cn("rounded p-1.5 hover:bg-muted", edit ? "text-primary" : "text-muted-foreground")} onClick={() => setEdit(!edit)}>
+          <Pencil className="h-4 w-4" />
+        </button>
+      </div>
+      <p className="mt-0.5 text-xs text-muted-foreground">{s.service_windows?.label} · {s.roles?.name}</p>
+      <select aria-label={`Persona ${s.roles?.name} ${day}`} className="mt-1.5 h-8 w-full rounded border bg-card px-1.5 text-sm" value={s.employee_id ?? ""}
+        onChange={(e) => onAssign(e.target.value || null)}>
+        <option value="">— libero —</option>
+        {eligible.map((e) => <option key={e.id} value={e.id}>{e.full_name}</option>)}
+      </select>
+      {edit && (
+        <button className="mt-2 flex w-full items-center justify-center gap-1 rounded border border-destructive/50 py-1 text-xs text-destructive hover:bg-destructive/10" onClick={onDelete}>
+          <Trash2 className="h-3.5 w-3.5" />Elimina turno
+        </button>
+      )}
+    </div>
+  );
+}
 
 type NewShift = { role_id: string; window_id: string; start: string; end: string };
 /** Converte orari locali in istanti; se la fine è prima dell'inizio passa al giorno dopo. */
@@ -296,7 +313,7 @@ function toSpan(day: string, start: string, end: string) {
 }
 function TimeRange({ start, end, onSave }: { start: string; end: string; onSave: (a: string, b: string) => void }) {
   const [a, setA] = useState(start), [b, setB] = useState(end);
-  const cls = "w-[4.6rem] rounded border bg-card px-0.5 py-0 font-semibold text-foreground";
+  const cls = "h-8 w-[4.4rem] rounded border bg-card px-1 text-sm font-semibold text-foreground";
   return (
     <span className="flex items-center gap-0.5">
       <input type="time" aria-label="Ora di entrata" className={cls} value={a} onChange={(e) => setA(e.target.value)} onBlur={() => a && b && onSave(a, b)} />
