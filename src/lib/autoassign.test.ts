@@ -215,3 +215,22 @@ describe("equità tra stesso monte ore", () => {
     expect(r.get("sab")).not.toBe(r.get("dom"));
   });
 });
+
+describe("livelli di mansione e sere proporzionate", () => {
+  const off = { ...DEFAULT_RULES, noCloseOpen: false, minRestHours: 0, maxDaysInRow: 0, minDaysOff: 0, weekendOff: false, rotate: false, fairWeekends: false, balanceRemaining: false };
+  const s1 = (id: string, wd: number, w: string, a: number, b: number): AShift => ({ id, role_id: "lav", employee_id: null, weekday: wd, window_code: w, start: Date.UTC(2026, 0, 5 + wd, a), end: Date.UTC(2026, 0, 5 + wd, b) });
+  it("estrema necessità solo se nessun altro è disponibile", () => {
+    const em = { id: "cam", roles: [{ role_id: "lav", primary: false, level: 3 as const }], prefs: [], weeklyLimitMin: null, busy: [] };
+    const sup = { id: "sup", roles: [{ role_id: "lav", primary: false, level: 2 as const }], prefs: [], weeklyLimitMin: null, busy: [] };
+    expect(autoAssign([s1("x", 0, "pranzo", 11, 15)], [em, sup], off).get("x")).toBe("sup");
+    expect(autoAssign([s1("x", 0, "pranzo", 11, 15)], [em], off).get("x")).toBe("cam");
+  });
+  it("chi ha 50 ore fa più sere di chi ne ha 30", () => {
+    const sh = [0, 1, 2, 3, 4, 5, 6, 7].map((d) => ({ ...s1(`c${d}`, d % 7, "cena", 19, 23), role_id: "resp", start: Date.UTC(2026, 0, 5 + d, 19), end: Date.UTC(2026, 0, 5 + d, 23) }));
+    const mk = (id: string, h: number) => ({ id, roles: [{ role_id: "resp", primary: true }], prefs: [], weeklyLimitMin: h * 60, busy: [] });
+    const r = autoAssign(sh, [mk("a", 50), mk("b", 30), mk("c", 30)], { ...off, maxShiftsPerDay: 2 });
+    const n = (id: string) => [...r.values()].filter((v) => v === id).length;
+    expect(n("a")).toBeGreaterThan(n("b"));
+    expect(n("b")).toBeGreaterThanOrEqual(2);
+  });
+});
