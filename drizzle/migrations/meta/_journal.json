@@ -99,6 +99,13 @@
       "when": 1794426532324,
       "tag": "0013_role_sort_order",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1794428588151,
+      "tag": "0014_employee_shift_limits",
+      "breakpoints": true
     }
   ]
 }

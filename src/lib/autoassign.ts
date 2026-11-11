@@ -5,6 +5,8 @@ export type ACand = {
   roles: { role_id: string; primary: boolean }[];
   prefs: { weekday: number; window_code: string; pref: "never" | "always" }[];
   weeklyLimitMin: number | null;
+  maxShifts?: number | null; // turni massimi a settimana
+  maxShiftsByWindow?: Record<string, number>; // per fascia (codice)
   busy: { start: number; end: number }[]; // ferie/permessi approvati
 };
 
@@ -78,6 +80,10 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
       const overlap = (x: { start: number; end: number }) => x.start < s.end && s.start < x.end;
       if (c.busy.some(overlap) || mine.some(overlap)) return false;
       if (c.weeklyLimitMin != null && (mins.get(c.id) ?? 0) + dur > c.weeklyLimitMin) return false;
+      const thisWeek = mine.filter((x) => x.weekday >= 0 && x.weekday <= 6);
+      if (c.maxShifts != null && thisWeek.length >= c.maxShifts) return false;
+      const wl = s.window_code ? c.maxShiftsByWindow?.[s.window_code] : undefined;
+      if (wl != null && thisWeek.filter((x) => x.window_code === s.window_code).length >= wl) return false;
       const sameDay = mine.filter((x) => x.weekday === s.weekday);
       if (rules.maxShiftsPerDay > 0 && sameDay.length >= rules.maxShiftsPerDay) return false;
       if (rules.minRestHours > 0 && mine.some((x) => x.weekday !== s.weekday &&
