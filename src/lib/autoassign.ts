@@ -15,8 +15,6 @@ export type ACand = {
 export const FLEXIBLE_KINDS = new Set(["chiamata", "collaborazione_coordinata", "collaboratore_familiare", "tirocinante", "stagista"]);
 /** Soglia oltre la quale ogni turno in più pesa sempre di più (livellamento verso il basso). */
 export const LEVEL_SHIFTS = 5;
-const _unused = {
-};
 
 /** Regole standard di rotazione, impostate per locale nella struttura operativa. */
 export type ScheduleRules = {

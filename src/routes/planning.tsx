@@ -132,7 +132,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
       must(supabase.from("locations").select("schedule_rules").eq("id", loc!.id).single()),
       must(supabase.from("employee_roles").select("employee_id,role_id,is_primary").eq("tenant_id", tenant.id)),
       must(supabase.from("employee_service_prefs").select("employee_id,weekday,window_code,pref").eq("tenant_id", tenant.id)),
-      must(supabase.from("employment_contracts").select("employee_id,weekly_contract_minutes,bypass_hour_limits").eq("tenant_id", tenant.id)),
+      must(supabase.from("employment_contracts").select("employee_id,kind,weekly_contract_minutes,bypass_hour_limits").eq("tenant_id", tenant.id)),
       must(supabase.from("employees").select("id,contract_profile_id,min_shifts_week,max_shifts_week,max_shifts_by_window").eq("tenant_id", tenant.id).eq("active", true)),
       must(supabase.from("contract_profiles").select("id,max_weekly_minutes").eq("tenant_id", tenant.id)),
       must(supabase.from("leave_requests").select("employee_id,starts_at,ends_at").eq("tenant_id", tenant.id).eq("status", "agreed").lt("starts_at", to).gt("ends_at", from)),
@@ -144,7 +144,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
     const cands: ACand[] = emps.filter((e) => inLoc.has(e.id)).map((e) => {
       const ct = cts.find((c) => c.employee_id === e.id);
       const lim = ct?.bypass_hour_limits ? null : ct?.weekly_contract_minutes ?? cps.find((c) => c.id === e.contract_profile_id)?.max_weekly_minutes ?? null;
-      return { id: e.id, weeklyLimitMin: lim, maxShifts: e.max_shifts_week, minShifts: e.min_shifts_week, maxShiftsByWindow: (e.max_shifts_by_window ?? {}) as Record<string, number>,
+      return { id: e.id, weeklyLimitMin: lim, flexible: !!ct && FLEXIBLE_KINDS.has(ct.kind), maxShifts: e.max_shifts_week, minShifts: e.min_shifts_week, maxShiftsByWindow: (e.max_shifts_by_window ?? {}) as Record<string, number>,
         roles: er.filter((x) => x.employee_id === e.id).map((x) => ({ role_id: x.role_id, primary: x.is_primary })),
         prefs: prefs.filter((x) => x.employee_id === e.id).map((x) => ({ weekday: x.weekday, window_code: x.window_code, pref: x.pref as "never" | "always" })),
         // ferie approvate + turni già assegnati in altri locali: mai due posti nello stesso momento
