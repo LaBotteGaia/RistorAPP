@@ -29,7 +29,7 @@ export const Route = createFileRoute("/planning")({
 });
 
 type Shift = { id: string; role_id: string; employee_id: string | null; service_date: string; starts_at: string; ends_at: string; status: string;
-  roles: { name: string; department_id: string; sort_order: number; departments: { name: string; work_group_id: string } | null } | null; service_windows: { label: string; code: string } | null };
+  roles: { name: string; department_id: string; sort_order: number; departments: { name: string; work_group_id: string } | null } | null; service_windows: { label: string; code: string } | null; service_window_id?: string | null };
 type Reason = "ferie" | "permesso" | "malattia" | "altro";
 const REASONS: { v: Reason; l: string }[] = [{ v: "ferie", l: "Ferie" }, { v: "permesso", l: "Permesso" }, { v: "malattia", l: "Malattia" }, { v: "altro", l: "Altro" }];
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
@@ -72,7 +72,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
   const hasShifts = !!d?.shifts.length;
   const anyConfirmed = groups.some((g) => confirmed(g.id));
 
-  const SHIFT_COLS = "id,role_id,employee_id,service_date,starts_at,ends_at,status,roles(name,department_id,sort_order,departments(name,work_group_id)),service_windows(label,code)";
+  const SHIFT_COLS = "id,service_window_id,role_id,employee_id,service_date,starts_at,ends_at,status,roles(name,department_id,sort_order,departments(name,work_group_id)),service_windows(label,code)";
   const loadShifts = async (from: string) => must(supabase.from("shifts").select(SHIFT_COLS)
     .eq("location_id", loc!.id).gte("service_date", from).lte("service_date", addDays(from, 6)).neq("status", "cancelled").order("starts_at")) as unknown as Promise<Shift[]>;
 
@@ -257,17 +257,20 @@ function Planning({ tenant }: { tenant: Tenant }) {
             <div className="mt-4 overflow-x-auto pb-2"><div className="grid min-w-max grid-cols-[repeat(7,minmax(10.5rem,1fr))] gap-3">
               {WEEKDAYS.map((name, i) => {
                 const day = addDays(week, i);
-                const list = shifts.filter((s) => s.service_date === day).sort((a, b) => (a.roles?.sort_order ?? 100) - (b.roles?.sort_order ?? 100) || a.starts_at.localeCompare(b.starts_at));
+                const winIdx = (x: Shift) => { const k = d.wins.findIndex((w) => w.id === x.service_window_id); return k < 0 ? 999 : k; };
+                const list = shifts.filter((s) => s.service_date === day).sort((a, b) => winIdx(a) - winIdx(b) || a.starts_at.slice(0,0).localeCompare("") || (a.roles?.sort_order ?? 100) - (b.roles?.sort_order ?? 100) || a.starts_at.localeCompare(b.starts_at));
                 return (
                   <div key={day} className="min-w-0">
                     <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{name.slice(0, 3)} {day.slice(8)}</p>
                     <div className="mt-2 space-y-2">
                       {list.length === 0 && <p className="text-xs text-muted-foreground">—</p>}
-                      {list.map((s) => {
+                      {list.map((s, idx) => {
+                        const newWin = idx === 0 || list[idx - 1].service_window_id !== s.service_window_id;
                         const eligible = d.emps.filter((e) => d.er.some((x) => x.employee_id === e.id && x.role_id === s.role_id) && d.el.some((x) => x.employee_id === e.id));
                         return (
-                          <ShiftCard key={s.id} s={s} day={name} eligible={eligible} onAssign={(eid) => change(s, "update", { employee_id: eid })}
-                            onTimes={(a, b) => setTimes(s, a, b)} onDelete={() => change(s, "delete")} />
+                          <div key={s.id}>{newWin && <p className={`text-[11px] font-semibold uppercase tracking-wide text-primary ${idx ? "mt-3 border-t border-border pt-2" : ""}`}>{s.service_windows?.label ?? "Senza fascia"}</p>}
+                          <ShiftCard s={s} day={name} eligible={eligible} onAssign={(eid) => change(s, "update", { employee_id: eid })}
+                            onTimes={(a, b) => setTimes(s, a, b)} onDelete={() => change(s, "delete")} /></div>
                         );
                       })}
                       <AddShift roles={d.roles.filter((r) => r.departments?.work_group_id === g.id)} wins={d.wins} onAdd={(f) => addShift(g.id, day, f)} />
