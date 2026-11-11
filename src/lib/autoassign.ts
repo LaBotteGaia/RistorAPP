@@ -2,7 +2,7 @@
 export type AShift = { id: string; role_id: string; employee_id: string | null; weekday: number; window_code: string | null; start: number; end: number; dept?: string | undefined };
 export type ACand = {
   id: string;
-  roles: { role_id: string; primary: boolean }[];
+  roles: { role_id: string; primary: boolean; level?: 1 | 2 | 3 }[]; // level: 1 principale, 2 supporto, 3 estrema necessità
   prefs: { weekday: number; window_code: string; pref: "never" | "always" | "avoid" }[];
   weeklyLimitMin: number | null;
   maxShifts?: number | null; // turni massimi a settimana (superabili solo in estrema ratio)
@@ -132,11 +132,18 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
     x.window_code === s.window_code && (x.employee_id || out.has(x.id)));
   // Fase 1: mansioni chiave; fase 2: tutte le altre.
   // Fase 1: mansioni chiave; poi turni più lunghi prima, a parità in ordine cronologico.
-  for (const s of [...shifts].filter((x) => !x.employee_id).sort((a, b) => Number(isKey(b)) - Number(isKey(a)) || (b.end - b.start) - (a.end - a.start) || a.start - b.start)) {
+  const lvl = (c: ACand, role: string) => { const x = c.roles.find((r) => r.role_id === role); return !x ? 0 : x.primary ? 1 : x.level ?? 2; };
+  const eves = (c: ACand) => (load.get(c.id) ?? []).filter((x) => x.weekday >= 0 && x.weekday <= 6 && isEve(x)).length;
+  // Variazione deterministica: a parità di punteggio la scelta ruota tra turni e persone diverse.
+  const jitter = (a: string, b: string) => { let h = 2166136261; for (const ch of a + b) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return ((h >>> 0) % 1000) / 50; };
+  // Ordine: prima le sere delle figure chiave (chi chiude entra più tardi il giorno dopo), poi le altre figure chiave, poi i turni più lunghi.
+  for (const s of [...shifts].filter((x) => !x.employee_id).sort((a, b) => Number(isKey(b)) - Number(isKey(a)) || Number(isKey(b) && isEve(b)) - Number(isKey(a) && isEve(a)) || (b.end - b.start) - (a.end - a.start) || a.start - b.start)) {
     cur = s;
     const dur = (s.end - s.start) / 60000;
-    const pick = (strict: boolean) => cands.filter((c) => {
-      if (!c.roles.some((r) => r.role_id === s.role_id)) return false;
+    const closedYesterday = (c: ACand) => (load.get(c.id) ?? []).some((x) => x.weekday === s.weekday - 1 && isEve(x));
+    const pick = (strict: boolean, emergency: boolean) => cands.filter((c) => {
+      const lv = lvl(c, s.role_id);
+      if (!lv || (lv === 3 && !emergency)) return false;
       if (c.prefs.some((p) => p.pref === "never" && matches(p, s))) return false;
       const mine = load.get(c.id) ?? [];
       const overlap = (x: { start: number; end: number }) => x.start < s.end && s.start < x.end;
@@ -156,7 +163,7 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
         if (cap > 0 && counted.length >= cap) return false;
       }
       // Anti-spreco: una figura chiave non fa una mansione secondaria se il suo ruolo chiave è già presidiato in quel servizio.
-      if (strict && keyPrimOnSecondary(c) && keyCovered(keyPrim(c)!, s)) return false;
+      if (strict && keyPrimOnSecondary(c) && keyCovered(keyPrim(c)!, s) && !closedYesterday(c)) return false;
       if (isKey(s)) {
         if (rules.noSplitKeyEvening && sameDay.some((x) => isKey(x) && isEve(x) !== isEve(s))) return false;
       }
@@ -172,8 +179,11 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
       return true;
     });
     // Oltre il tetto serale solo in caso limite: se nessuno è disponibile entro il tetto.
-    let ok = pick(true);
-    if (!ok.length) ok = pick(false);
+    // Mansioni di estrema necessità solo se nessun altro può coprire il turno.
+    let ok = pick(true, false);
+    if (!ok.length) ok = pick(false, false);
+    if (!ok.length) ok = pick(true, true);
+    if (!ok.length) ok = pick(false, true);
     const weOff = (c: ACand) => {
       if (!rules.weekendOff || (s.weekday !== 5 && s.weekday !== 6)) return 0;
       const other = s.weekday === 5 ? 6 : 5;
@@ -210,7 +220,11 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
       (c.prefs.some((p) => p.pref === "avoid" && matches(p, s)) ? 150 + (avoided.get(c.id) ?? 0) * 120 : 0) +
       // la mansione principale prevale su rotazione e monte ore; le figure chiave restano libere per il loro ruolo
       (c.roles.some((r) => r.role_id === s.role_id && r.primary) ? 400 : 0) -
-      (keyPrimOnSecondary(c) ? 200 : 0) -
+      (keyPrimOnSecondary(c) && !closedYesterday(c) ? 200 : 0) -
+      (lvl(c, s.role_id) === 3 ? 600 : 0) -
+      // sere ripartite tra pari ruolo in proporzione alle ore da contratto (chi ha più ore ne fa di più)
+      (isEve(s) ? (eves(c) + 1) * 4500 / Math.max(10, (c.weeklyLimitMin ?? 2400) / 60) : 0) +
+      jitter(s.id, c.id) -
       (rules.rotate && lastWeek(c.id, s) ? 30 : 0) -
       (rules.fairWeekends && isWeekend(s) ? (wkend.get(c.id) ?? 0) * 20 : 0) -
       weOff(c) +
