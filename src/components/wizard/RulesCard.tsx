@@ -8,16 +8,18 @@ import { Switch } from "@/components/ui/switch";
 import { StepCard } from "./StepCard";
 import type { Loc } from "./LocationTabs";
 
-type BoolKey = "noCloseOpen" | "fairWeekends" | "rotate";
-type NumKey = "minRestHours" | "maxDaysInRow" | "maxShiftsPerDay";
+type BoolKey = "noCloseOpen" | "fairWeekends" | "rotate" | "weekendOff";
+type NumKey = "minRestHours" | "maxDaysInRow" | "maxShiftsPerDay" | "minDaysOff";
 const BOOLS: { k: BoolKey; l: string; h: string }[] = [
   { k: "noCloseOpen", l: "Chi chiude non apre", h: "Chi ha fatto l'ultimo turno del giorno non entra nel primo turno del giorno dopo (es. venerdì sera → niente apertura del sabato)." },
   { k: "fairWeekends", l: "Fine settimana a turno", h: "Venerdì sera, sabato e domenica vengono distribuiti in modo equo tra le persone." },
+  { k: "weekendOff", l: "Giorno libero nel fine settimana", h: "Quando possibile il giorno libero cade di sabato o domenica, a turno tra le persone e tenendo conto della settimana prima." },
   { k: "rotate", l: "Rotazione settimanale", h: "Evita di dare a una persona lo stesso giorno e la stessa fascia della settimana precedente." },
 ];
 const NUMS: { k: NumKey; l: string; h: string; max: number }[] = [
   { k: "minRestHours", l: "Riposo minimo tra due turni (ore)", h: "Tra la fine di un turno e l'inizio del successivo, in giorni diversi. 0 = nessun controllo.", max: 24 },
   { k: "maxDaysInRow", l: "Giorni consecutivi massimi", h: "Oltre questo numero la persona riposa. 0 = nessun limite.", max: 13 },
+  { k: "minDaysOff", l: "Giorni liberi interi a settimana", h: "Oltre al giorno di chiusura del locale. 0 = nessun controllo.", max: 3 },
   { k: "maxShiftsPerDay", l: "Turni massimi nello stesso giorno", h: "1 = niente turno spezzato (pranzo e cena).", max: 3 },
 ];
 

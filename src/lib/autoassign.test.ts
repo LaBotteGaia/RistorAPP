@@ -46,7 +46,7 @@ describe("regole di rotazione", () => {
   });
   it("non supera 6 giorni consecutivi", () => {
     const days = [0, 1, 2, 3, 4, 5, 6].map((d) => sh(`d${d}`, d, "pranzo", 11, 15));
-    const r = autoAssign(days, [cand("a")]);
+    const r = autoAssign(days, [cand("a")], { ...DEFAULT_RULES, minDaysOff: 0 });
     expect(r.size).toBe(6);
   });
   it("con un solo turno al giorno non fa lo spezzato", () => {
@@ -56,6 +56,20 @@ describe("regole di rotazione", () => {
   it("ruota rispetto alla settimana precedente", () => {
     const prev = { ...sh("h", -7, "pranzo", 11, 15), employee_id: "a" };
     const r = autoAssign([sh("s", 0, "pranzo", 11, 15)], [cand("a"), cand("b")], DEFAULT_RULES, [prev]);
+    expect(r.get("s")).toBe("b");
+  });
+  it("lascia almeno un giorno libero oltre alla chiusura", () => {
+    const days = [1, 2, 3, 4, 5, 6].map((d) => sh(`d${d}`, d, "pranzo", 11, 15)); // lunedì chiuso
+    const r = autoAssign(days, [cand("a")], { ...DEFAULT_RULES, maxDaysInRow: 0 });
+    expect(r.size).toBe(5);
+  });
+  it("non mette la stessa persona in due turni contemporanei", () => {
+    const r = autoAssign([sh("x", 0, "pranzo", 11, 15), sh("y", 0, "pranzo", 11, 15, "cam")], [cand("a")]);
+    expect(r.size).toBe(1);
+  });
+  it("fa ruotare il weekend libero rispetto alla settimana prima", () => {
+    const prev = [{ ...sh("h1", -2, "pranzo", 11, 15), employee_id: "a" }, { ...sh("h2", -1, "pranzo", 11, 15), employee_id: "a" }];
+    const r = autoAssign([sh("s", 5, "pranzo", 11, 15)], [cand("a"), cand("b")], { ...DEFAULT_RULES, fairWeekends: false, rotate: false }, prev);
     expect(r.get("s")).toBe("b");
   });
 });
