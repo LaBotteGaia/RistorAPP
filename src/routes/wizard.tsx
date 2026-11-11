@@ -95,7 +95,7 @@ function WizardPage() {
           {current === 3 && tenant && <StepRoles tenant={tenant} onDone={() => advance(3)} />}
           {current >= 4 && (
             <div className="rounded-xl border border-dashed bg-card p-10 text-center">
-              <h2 className="font-display text-2xl text-foreground">{WIZARD_STEPS[current - 1].title}</h2>
+              <h2 className="font-display text-2xl text-foreground">{WIZARD_STEPS[current - 1]?.title}</h2>
               <p className="mx-auto mt-3 max-w-md text-muted-foreground">
                 Questo passo arriva dopo la verifica della struttura dei gruppi di lavoro. I dati sono già pronti nel database.
               </p>

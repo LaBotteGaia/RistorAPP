@@ -140,7 +140,7 @@ function Areas({ tenantId, locId, dept, areas, run }: { tenantId: string; locId:
 
 type RunFn = (f: () => Promise<unknown>) => Promise<void>;
 
-function WindowRow({ w, h, tenantId, locId, versionId, run }: { w: Win; h?: Hours; tenantId: string; locId: string; versionId: string; run: RunFn }) {
+function WindowRow({ w, h, tenantId, locId, versionId, run }: { w: Win; h: Hours | undefined; tenantId: string; locId: string; versionId: string; run: RunFn }) {
   const [open, setOpen] = useState(h?.open_time.slice(0, 5) ?? "12:00");
   const [close, setClose] = useState(h?.close_time.slice(0, 5) ?? "15:00");
   const save = (o: string, c: string) => run(() => must(supabase.from("service_window_hours").upsert(

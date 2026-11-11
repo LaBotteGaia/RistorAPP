@@ -96,7 +96,7 @@ function RoleRow({ role, offset, run, setOffset }: { role: Role; offset: number;
       <span className="font-medium text-foreground">{role.name}</span>
       <div>
         <Slider aria-label={`Fine turno ${role.name}`} min={OFFSET_MIN} max={OFFSET_MAX} step={OFFSET_STEP} value={[v]}
-          onValueChange={([x]) => setV(x)} onValueCommit={([x]) => run(() => setOffset(role.id, x))} />
+          onValueChange={([x]) => setV(x ?? 0)} onValueCommit={([x]) => run(() => setOffset(role.id, x ?? 0))} />
         <p className="mt-1 text-xs text-muted-foreground">Fine turno: {label}</p>
       </div>
       <label className="flex items-center gap-2 text-sm"><Switch checked={role.is_critical}

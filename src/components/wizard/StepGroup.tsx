@@ -22,7 +22,7 @@ export function StepGroup({ tenant, onDone }: { tenant: Tenant | null; onDone: (
   useEffect(() => { if (tenant) { setName(tenant.name); setTz(tenant.timezone); setMonth(String(tenant.vacation_year_start_month)); } }, [tenant]);
 
   async function saveTenant() {
-    if (!name.trim()) return toast.error("Dai un nome al gruppo");
+    if (!name.trim()) { toast.error("Dai un nome al gruppo"); return; }
     try {
       if (tenant) {
         await must(supabase.from("tenants").update({ name, timezone: tz, vacation_year_start_month: Number(month) }).eq("id", tenant.id));
@@ -72,7 +72,7 @@ function Locations({ tenantId, onDone }: { tenantId: string; onDone: () => void 
   const refresh = () => qc.invalidateQueries({ queryKey: ["locations", tenantId] });
 
   async function addLoc() {
-    if (!n.name.trim()) return toast.error("Dai un nome al locale");
+    if (!n.name.trim()) { toast.error("Dai un nome al locale"); return; }
     try {
       await must(supabase.from("locations").insert({ tenant_id: tenantId, name: n.name, address: n.address || null, kind: n.kind }));
       setN({ name: "", address: "", kind: n.kind }); refresh();
@@ -121,7 +121,7 @@ function Periods({ tenantId, locationId, periods }: { tenantId: string; location
   const [p, setP] = useState({ label: "", starts_on: "", ends_on: "", day_rollover: "05:00" });
   const refresh = () => qc.invalidateQueries({ queryKey: ["rollover", tenantId] });
   async function add() {
-    if (!p.label || !p.starts_on || !p.ends_on) return toast.error("Completa nome e date del periodo");
+    if (!p.label || !p.starts_on || !p.ends_on) { toast.error("Completa nome e date del periodo"); return; }
     try {
       await must(supabase.from("rollover_periods").insert({ tenant_id: tenantId, location_id: locationId, ...p }));
       setP({ label: "", starts_on: "", ends_on: "", day_rollover: p.day_rollover }); refresh();

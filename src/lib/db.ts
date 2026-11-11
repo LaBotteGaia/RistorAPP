@@ -1,9 +1,9 @@
 import { supabase } from "@/integrations/supabase/client";
 
-export async function must<T>(p: PromiseLike<{ data: T; error: { message: string } | null }>): Promise<T> {
+export async function must<T>(p: PromiseLike<{ data: T; error: { message: string } | null }>): Promise<NonNullable<T>> {
   const { data, error } = await p;
   if (error) throw new Error(error.message);
-  return data;
+  return (data ?? []) as NonNullable<T>;
 }
 
 export async function latestVersionId(locationId: string): Promise<string> {
