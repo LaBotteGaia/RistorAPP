@@ -38,8 +38,9 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
     first.set(k, Math.min(first.get(k) ?? Infinity, s.start));
     last.set(k, Math.max(last.get(k) ?? -Infinity, s.end));
   }
-  const isOpening = (s: AShift) => first.get(dayKey(s)) === s.start;
-  const isClosing = (s: AShift) => last.get(dayKey(s)) === s.end;
+  // Contano solo i giorni con più ingressi: con un unico turno non c'è "apertura" distinta.
+  const isOpening = (s: AShift) => first.get(dayKey(s)) === s.start && all.some((x) => dayKey(x) === dayKey(s) && x.start > s.start);
+  const isClosing = (s: AShift) => last.get(dayKey(s)) === s.end && all.some((x) => dayKey(x) === dayKey(s) && x.end < s.end);
 
   const load = new Map<string, AShift[]>();
   const mins = new Map<string, number>();
