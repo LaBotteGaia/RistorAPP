@@ -64,6 +64,13 @@
       "when": 1794416281269,
       "tag": "0008_trainee_contract_kinds",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794418494392,
+      "tag": "0009_ccnl_and_role_archive",
+      "breakpoints": true
     }
   ]
 }
