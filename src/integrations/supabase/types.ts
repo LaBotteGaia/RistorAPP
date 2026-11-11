@@ -1452,7 +1452,11 @@ export type Database = {
         Returns: string
       }
       generate_week: {
-        Args: { p_location: string; p_week_start: string }
+        Args: {
+          p_location: string
+          p_week_start: string
+          p_work_group?: string
+        }
         Returns: number
       }
       is_group_lead: {
