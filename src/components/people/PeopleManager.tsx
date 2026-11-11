@@ -127,7 +127,7 @@ function pickProfile(cps: CP[], kind: string, weeklyMin: number | null): string 
   if (exact) return exact.id;
   const fam = cps.filter((c) => c.code.startsWith(kind)).sort((a, b) => (a.max_weekly_minutes ?? 1e9) - (b.max_weekly_minutes ?? 1e9));
   const fit = fam.find((c) => weeklyMin == null || (c.max_weekly_minutes ?? 1e9) >= weeklyMin) ?? fam[fam.length - 1];
-  return (fit ?? cps[0]).id;
+  return (fit ?? cps[0])?.id ?? "";
 }
 
 function NewPerson({ tenantId, year, cps, locs, roles, run }: { tenantId: string; year: number; cps: CP[]; locs: Loc[]; roles: Role[]; run: (f: () => Promise<unknown>) => Promise<void> }) {
