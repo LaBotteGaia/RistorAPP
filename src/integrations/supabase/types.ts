@@ -1399,6 +1399,10 @@ export type Database = {
         Args: { p_location: string; p_service_date: string }
         Returns: string
       }
+      generate_week: {
+        Args: { p_location: string; p_week_start: string }
+        Returns: number
+      }
       is_group_lead: {
         Args: { p_tenant: string; p_work_group: string }
         Returns: boolean
