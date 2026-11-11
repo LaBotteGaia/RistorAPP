@@ -1,0 +1,1 @@
+ALTER TABLE public.employees ADD COLUMN IF NOT EXISTS hour_margin_min smallint CHECK (hour_margin_min IS NULL OR hour_margin_min >= 0);
