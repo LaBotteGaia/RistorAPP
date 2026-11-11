@@ -1,0 +1,1 @@
+ALTER TABLE public.employees ADD COLUMN max_shifts_week smallint CHECK (max_shifts_week IS NULL OR max_shifts_week >= 0), ADD COLUMN max_shifts_by_window jsonb NOT NULL DEFAULT '{}'::jsonb;

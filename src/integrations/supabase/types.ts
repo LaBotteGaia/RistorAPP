@@ -387,6 +387,8 @@ export type Database = {
           contract_profile_id: string | null
           full_name: string
           id: string
+          max_shifts_by_window: Json
+          max_shifts_week: number | null
           tenant_id: string
           user_id: string | null
         }
@@ -395,6 +397,8 @@ export type Database = {
           contract_profile_id?: string | null
           full_name: string
           id?: string
+          max_shifts_by_window?: Json
+          max_shifts_week?: number | null
           tenant_id: string
           user_id?: string | null
         }
@@ -403,6 +407,8 @@ export type Database = {
           contract_profile_id?: string | null
           full_name?: string
           id?: string
+          max_shifts_by_window?: Json
+          max_shifts_week?: number | null
           tenant_id?: string
           user_id?: string | null
         }
