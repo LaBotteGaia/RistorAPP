@@ -71,7 +71,7 @@ function Print({ tenant }: { tenant: Tenant }) {
         <h2 className="font-display text-xl">{d.name} · Turni {dlabel(week)} – {dlabel(end)}</h2>
         {groups.length === 0 && <p className="mt-2 text-muted-foreground">Nessun turno in questa settimana.</p>}
         <table className="mt-2 w-full table-fixed border-collapse text-[10px] leading-tight">
-          <thead><tr><th className="w-28 border p-1 text-left">Persona</th>{days.map((dd, i) => <th key={dd} className="border p-1">{WEEKDAYS[(i + 0) % 7]?.short ?? ""} {dlabel(dd)}</th>)}</tr></thead>
+          <thead><tr><th className="w-28 border p-1 text-left">Persona</th>{days.map((dd, i) => <th key={dd} className="border p-1">{String(WEEKDAYS[i] ?? "").slice(0, 3)} {dlabel(dd)}</th>)}</tr></thead>
           <tbody>
             {groups.map((g) => {
               const gs = d.shifts.filter((s) => s.roles?.departments?.work_group_id === g.id);
