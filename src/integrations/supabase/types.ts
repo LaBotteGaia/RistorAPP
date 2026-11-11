@@ -851,6 +851,7 @@ export type Database = {
           is_heavy: boolean
           location_id: string
           name: string
+          sort_order: number
           tenant_id: string
         }
         Insert: {
@@ -862,6 +863,7 @@ export type Database = {
           is_heavy?: boolean
           location_id: string
           name: string
+          sort_order?: number
           tenant_id: string
         }
         Update: {
@@ -873,6 +875,7 @@ export type Database = {
           is_heavy?: boolean
           location_id?: string
           name?: string
+          sort_order?: number
           tenant_id?: string
         }
         Relationships: [
