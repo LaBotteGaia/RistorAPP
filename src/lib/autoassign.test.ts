@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoAssign, DEFAULT_RULES, type ACand, type AShift } from "./autoassign";
+import { autoAssign, DEFAULT_RULES, eveningCapacityNeed, type ACand, type AShift } from "./autoassign";
 
 const H = 3600000;
 const sh = (id: string, weekday: number, code: string, startH: number, endH: number, role = "cam"): AShift =>
@@ -81,5 +81,34 @@ describe("regole di rotazione", () => {
     const prev = [{ ...sh("h1", -2, "pranzo", 11, 15), employee_id: "a" }, { ...sh("h2", -1, "pranzo", 11, 15), employee_id: "a" }];
     const r = autoAssign([sh("s", 5, "pranzo", 11, 15)], [cand("a"), cand("b")], { ...DEFAULT_RULES, fairWeekends: false, rotate: false }, prev);
     expect(r.get("s")).toBe("b");
+  });
+  const off = { ...DEFAULT_RULES, minDaysOff: 0, maxDaysInRow: 0, rotate: false, fairWeekends: false, weekendOff: false, minRestHours: 0, noCloseOpen: false };
+  const chef = (id: string, primary: boolean, extra: Partial<ACand> = {}) => cand(id, { roles: [{ role_id: "chef", primary }], ...extra });
+  it("figura chiave: massimo 3 sere a settimana", () => {
+    const eves = [0, 1, 2, 3, 4].map((d) => sh(`e${d}`, d, "cena", 19, 23, "chef"));
+    const r = autoAssign(eves, [chef("a", true)], { ...off, keyRoles: { chef: { maxEvenings: 3 } } });
+    expect(r.size).toBe(3);
+  });
+  it("oltre il tetto serale subentra la riserva", () => {
+    const eves = [0, 1, 2, 3].map((d) => sh(`e${d}`, d, "cena", 19, 23, "chef"));
+    const r = autoAssign(eves, [chef("a", true), chef("b", false)], { ...off, keyRoles: { chef: { maxEvenings: 3 } } });
+    expect([...r.values()].filter((v) => v === "a").length).toBe(3);
+    expect([...r.values()].filter((v) => v === "b").length).toBe(1);
+  });
+  it("precedenza a chi ha più ore residue", () => {
+    const r = autoAssign([sh("s", 0, "pranzo", 11, 15)], [cand("a", { weeklyLimitMin: 20 * 60 }), cand("b", { weeklyLimitMin: 40 * 60 })], off);
+    expect(r.get("s")).toBe("b");
+  });
+  it("le mansioni chiave vengono coperte per prime", () => {
+    const r = autoAssign([sh("cam", 0, "pranzo", 11, 15, "cam"), sh("k", 0, "pranzo", 11, 15, "chef")],
+      [cand("a", { roles: [{ role_id: "cam", primary: true }, { role_id: "chef", primary: false }] })], { ...off, keyRoles: { chef: { maxEvenings: 3 } } });
+    expect(r.get("k")).toBe("a");
+  });
+  it("niente spezzato per le figure chiave se attivo", () => {
+    const r = autoAssign([sh("p", 0, "pranzo", 11, 15, "chef"), sh("c", 0, "cena", 19, 23, "chef")], [chef("a", true)], { ...off, keyRoles: { chef: { maxEvenings: 0 } }, noSplitKeyEvening: true });
+    expect(r.size).toBe(1);
+  });
+  it("capienza serale: 7 sere con tetto 3 richiedono 3 persone", () => {
+    expect(eveningCapacityNeed(7, 3)).toBe(3);
   });
 });
