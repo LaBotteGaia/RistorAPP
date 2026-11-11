@@ -16,12 +16,12 @@ describe("autoAssign", () => {
     expect(new Set(r.values())).toEqual(new Set(["a", "b"]));
   });
   it("supera il massimo solo se nessun altro può coprire il turno", () => {
-    const r = autoAssign([sh("c1", 0, "cena", 19, 23), sh("c2", 2, "cena", 19, 23)], [cand("a", { maxShiftsByWindow: { cena: 1 } })]);
+    const r = autoAssign([sh("c1", 0, "cena", 19, 23), sh("c2", 2, "cena", 19, 23), sh("x", 4, "pranzo", 11, 15, "altro")], [cand("a", { maxShiftsByWindow: { cena: 1 } })]);
     expect(r.get("c2")).toBe("a");
   });
   it("dà precedenza a chi è sotto il minimo di turni", () => {
-    const r = autoAssign([sh("p1", 0, "pranzo", 11, 15), sh("p2", 2, "pranzo", 11, 15)], [cand("a"), cand("b", { minShifts: 2 })]);
-    expect([...r.values()]).toEqual(["b", "b"]);
+    const r = autoAssign([sh("p1", 0, "pranzo", 11, 15), sh("p2", 2, "pranzo", 11, 15), sh("x", 4, "pranzo", 11, 15, "altro")], [cand("a"), cand("b", { minShifts: 2 })]);
+    expect([r.get("p1"), r.get("p2")]).toEqual(["b", "b"]);
   });
   it("non assegna mai il martedì sera a chi non vuole", () => {
     const r = autoAssign([sh("s", 1, "cena", 19, 23)], [cand("a", { prefs: [{ weekday: 1, window_code: "cena", pref: "never" }] })]);
