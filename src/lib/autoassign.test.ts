@@ -52,12 +52,12 @@ describe("autoAssign", () => {
 describe("regole di rotazione", () => {
   const free = { ...DEFAULT_RULES, minRestHours: 0, maxDaysInRow: 0 };
   it("chi chiude il venerdì sera non apre alle 9 del sabato", () => {
-    const r = autoAssign([sh("vp", 4, "pranzo", 9, 15, "x"), sh("ven", 4, "cena", 19, 24), sh("sab", 5, "pranzo", 9, 15), sh("sc", 5, "cena", 19, 24, "x")], [cand("a")], free);
+    const r = autoAssign([sh("vp", 4, "pranzo", 9, 15, "x"), sh("ven", 4, "cena", 17, 24), sh("sab", 5, "pranzo", 9, 15), sh("sc", 5, "cena", 19, 24, "x")], [cand("a")], free);
     expect(r.get("ven")).toBe("a");
     expect(r.get("sab")).toBeUndefined();
   });
   it("rispetta 11 ore di riposo tra due turni", () => {
-    const r = autoAssign([sh("a1", 0, "cena", 19, 23), sh("a2", 1, "pranzo", 9, 15)], [cand("a")], { ...DEFAULT_RULES, noCloseOpen: false });
+    const r = autoAssign([sh("a1", 0, "cena", 17, 24), sh("a2", 1, "pranzo", 9, 15)], [cand("a")], { ...DEFAULT_RULES, noCloseOpen: false });
     expect(r.get("a2")).toBeUndefined();
   });
   it("non supera 6 giorni consecutivi", () => {
