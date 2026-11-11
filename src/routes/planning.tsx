@@ -47,7 +47,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
     queryKey: key, enabled: !!loc,
     queryFn: async () => {
       const [shifts, emps, er, el, weeks, wgs, roles, wins, areas] = await Promise.all([
-        must(supabase.from("shifts").select("id,role_id,employee_id,service_date,starts_at,ends_at,status,roles(name,department_id,sort_order,departments(name,work_group_id)),service_windows(label,code)")
+        must(supabase.from("shifts").select("id,service_window_id,role_id,employee_id,service_date,starts_at,ends_at,status,roles(name,department_id,sort_order,departments(name,work_group_id)),service_windows(label,code)")
           .eq("location_id", loc!.id).gte("service_date", week).lte("service_date", addDays(week, 6)).neq("status", "cancelled").order("starts_at")),
         must(supabase.from("employees").select("id,full_name").eq("tenant_id", tenant.id).eq("active", true).order("full_name")),
         must(supabase.from("employee_roles").select("employee_id,role_id").eq("tenant_id", tenant.id)),
@@ -258,7 +258,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
               {WEEKDAYS.map((name, i) => {
                 const day = addDays(week, i);
                 const winIdx = (x: Shift) => { const k = d.wins.findIndex((w) => w.id === x.service_window_id); return k < 0 ? 999 : k; };
-                const list = shifts.filter((s) => s.service_date === day).sort((a, b) => winIdx(a) - winIdx(b) || a.starts_at.slice(0,0).localeCompare("") || (a.roles?.sort_order ?? 100) - (b.roles?.sort_order ?? 100) || a.starts_at.localeCompare(b.starts_at));
+                const list = shifts.filter((s) => s.service_date === day).sort((a, b) => winIdx(a) - winIdx(b) || (a.roles?.sort_order ?? 100) - (b.roles?.sort_order ?? 100) || a.starts_at.localeCompare(b.starts_at));
                 return (
                   <div key={day} className="min-w-0">
                     <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{name.slice(0, 3)} {day.slice(8)}</p>
