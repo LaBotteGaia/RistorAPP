@@ -679,6 +679,7 @@ export type Database = {
           id: string
           kind: Database["public"]["Enums"]["location_kind"]
           name: string
+          schedule_rules: Json
           tenant_id: string
         }
         Insert: {
@@ -689,6 +690,7 @@ export type Database = {
           id?: string
           kind?: Database["public"]["Enums"]["location_kind"]
           name: string
+          schedule_rules?: Json
           tenant_id: string
         }
         Update: {
@@ -699,6 +701,7 @@ export type Database = {
           id?: string
           kind?: Database["public"]["Enums"]["location_kind"]
           name?: string
+          schedule_rules?: Json
           tenant_id?: string
         }
         Relationships: [

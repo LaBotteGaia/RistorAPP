@@ -71,6 +71,13 @@
       "when": 1794418494392,
       "tag": "0009_ccnl_and_role_archive",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794421247671,
+      "tag": "0010_location_schedule_rules",
+      "breakpoints": true
     }
   ]
 }

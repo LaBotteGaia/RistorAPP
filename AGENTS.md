@@ -35,3 +35,4 @@ use the editor.
 - Edits to shifts in confirmed weeks go through the `apply_shift_change` RPC, which sets the required reason; direct updates are rejected by trigger.
 - Wizard presets live in `src/lib/presets.ts`; each wizard step writes directly to the database so the wizard can resume anywhere.
 - Location templates are stored as a JSON snapshot per tenant and applied additively (only missing departments/windows are created). Why: reuse across locations without overwriting existing setup.
+- Calendar rotation rules are a per-location `locations.schedule_rules` JSON merged with defaults in `src/lib/autoassign.ts`; assignment stays a pure function tested in autoassign.test.ts. Why: rules differ per restaurant and must be testable without the database.

@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import type { Tenant } from "@/routes/wizard";
 import { StepCard } from "./StepCard";
 import { TemplatesCard } from "./TemplatesCard";
+import { RulesCard } from "./RulesCard";
 import { LocationTabs, useLocations, type Loc } from "./LocationTabs";
 
 type WG = { id: string; code: string; name: string };
@@ -35,6 +36,7 @@ export function StepStructure({ tenant, onDone }: { tenant: Tenant; onDone: () =
       </StepCard>
       {loc && <TemplatesCard tenantId={tenant.id} loc={loc} />}
       {loc && wgQ.data && <LocationStructure key={loc.id} tenantId={tenant.id} loc={loc} wgs={wgQ.data} />}
+      {loc && <RulesCard key={`r-${loc.id}`} loc={loc} />}
       <div className="flex justify-end"><Button onClick={onDone}>Salva e continua</Button></div>
     </div>
   );
