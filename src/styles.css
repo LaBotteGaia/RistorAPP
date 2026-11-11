@@ -155,3 +155,9 @@
     color: var(--color-foreground);
   }
 }
+
+@media print {
+  @page { size: A4 landscape; margin: 8mm; }
+  body { background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .print-break { break-before: page; }
+}

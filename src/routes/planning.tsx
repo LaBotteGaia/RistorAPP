@@ -230,6 +230,12 @@ function Planning({ tenant }: { tenant: Tenant }) {
           <span className="w-full text-xs text-muted-foreground">Ferie e permesso scalano dal saldo della persona tolta dal turno le ore del turno.</span>
         </div>
       )}
+      {d && hasShifts && groups.length > 0 && groups.every((g) => confirmed(g.id)) && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/40 bg-card p-4">
+          <span className="font-medium text-foreground">Tutti i reparti sono confermati.</span>
+          <Link to="/stampa" search={{ loc: loc!.id, week }} className="ml-auto inline-flex items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground">Stampa A4 e report ore</Link>
+        </div>
+      )}
       {d && !hasShifts && <p className="rounded-xl border border-dashed bg-card p-6 text-center text-muted-foreground">Nessun turno in questa settimana. Premi "Genera questa settimana" o genera un solo reparto con il pulsante del reparto.</p>}
       {d && groups.map((g) => {
         const isConf = confirmed(g.id);

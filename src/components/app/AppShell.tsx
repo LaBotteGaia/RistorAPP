@@ -13,6 +13,7 @@ const NAV = [
   { to: "/planning", label: "Planning" },
   { to: "/ferie", label: "Ferie e permessi" },
   { to: "/persone", label: "Anagrafica" },
+  { to: "/archivio", label: "Archivio settimane" },
   { to: "/wizard", label: "Configurazione" },
 ] as const;
 
@@ -28,7 +29,7 @@ export function AppShell({ title, children }: { title: string; children: (t: Ten
   if (!t.data) return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Caricamento…</div>;
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b bg-card">
+      <header className="border-b bg-card print:hidden">
         <div className="mx-auto flex max-w-6xl items-center gap-4 px-6 py-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-primary">{t.data.name}</p>
@@ -48,7 +49,7 @@ export function AppShell({ title, children }: { title: string; children: (t: Ten
           </Sheet>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-6 py-8">{children(t.data)}</main>
+      <main className="mx-auto max-w-6xl px-6 py-8 print:max-w-none print:p-0">{children(t.data)}</main>
     </div>
   );
 }
