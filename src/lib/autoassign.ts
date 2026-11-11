@@ -5,7 +5,8 @@ export type ACand = {
   roles: { role_id: string; primary: boolean }[];
   prefs: { weekday: number; window_code: string; pref: "never" | "always" }[];
   weeklyLimitMin: number | null;
-  maxShifts?: number | null; // turni massimi a settimana
+  maxShifts?: number | null; // turni massimi a settimana (superabili solo in estrema ratio)
+  minShifts?: number | null; // turni minimi a settimana (precedenza finché non raggiunti)
   maxShiftsByWindow?: Record<string, number>; // per fascia (codice)
   busy: { start: number; end: number }[]; // ferie/permessi approvati
 };
@@ -126,9 +127,9 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
       if (c.busy.some(overlap) || mine.some(overlap)) return false;
       if (c.weeklyLimitMin != null && (mins.get(c.id) ?? 0) + dur > c.weeklyLimitMin) return false;
       const thisWeek = mine.filter((x) => x.weekday >= 0 && x.weekday <= 6);
-      if (c.maxShifts != null && thisWeek.length >= c.maxShifts) return false;
+      if (strict && c.maxShifts != null && thisWeek.length >= c.maxShifts) return false;
       const wl = s.window_code ? c.maxShiftsByWindow?.[s.window_code] : undefined;
-      if (wl != null && thisWeek.filter((x) => x.window_code === s.window_code).length >= wl) return false;
+      if (strict && wl != null && thisWeek.filter((x) => x.window_code === s.window_code).length >= wl) return false;
       const sameDay = mine.filter((x) => x.weekday === s.weekday);
       if (strict && isEve(s)) {
         const cap = eveningCap(rules, c.roles, s.role_id);
@@ -161,7 +162,9 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
       // se lavora già l'altro giorno del weekend, toglierebbe il weekend libero; peso maggiore se lo ha lavorato anche la settimana prima
       return (load.get(c.id) ?? []).some((x) => x.weekday === other) ? 25 + weWorkedLast(c.id) * 10 : weWorkedLast(c.id) * 10;
     };
+    const below = (c: ACand) => c.minShifts != null && (load.get(c.id) ?? []).filter((x) => x.weekday >= 0 && x.weekday <= 6).length < c.minShifts;
     const score = (c: ACand) =>
+      (below(c) ? 500 : 0) +
       (c.prefs.some((p) => p.pref === "always" && matches(p, s)) ? 1000 : 0) +
       (c.roles.some((r) => r.role_id === s.role_id && r.primary) ? 100 : 0) -
       (rules.rotate && lastWeek(c.id, s) ? 30 : 0) -
