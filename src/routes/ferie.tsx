@@ -124,7 +124,7 @@ function NewRequest({ tenantId, emps, run }: { tenantId: string; emps: { id: str
       <p className="mt-1 text-sm text-muted-foreground">Le ore si scalano dal saldo solo quando la richiesta viene approvata.</p>
       <form className="mt-4 grid gap-3 md:grid-cols-6" onSubmit={(e) => { e.preventDefault(); if (!emp) return;
         const c = Math.round(Number((hours || String(suggested)).replace(",", ".")) * 100);
-        run(() => must(supabase.from("leave_requests").insert({ tenant_id: tenantId, employee_id: emp, kind, start_date: from, end_date: to < from ? from : to, debit_centihours: c, status: "proposed", source: "manual" })), "Richiesta inserita");
+        run(() => must(supabase.from("leave_requests").insert({ tenant_id: tenantId, employee_id: emp, kind, start_date: from, end_date: to < from ? from : to, debit_centihours: c, status: "proposed", source: "manual" } as never)), "Richiesta inserita");
         setHours(""); }}>
         <select aria-label="Persona" className="h-9 rounded-md border bg-background px-2 text-sm md:col-span-2" value={emp} onChange={(e) => setEmp(e.target.value)}>
           {emps.map((x) => <option key={x.id} value={x.id}>{x.full_name}</option>)}

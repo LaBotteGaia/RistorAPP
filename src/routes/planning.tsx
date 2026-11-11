@@ -75,7 +75,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
     if (ids.length) await must(supabase.from("shifts").update({ status: "published" }).in("id", ids));
     await must(supabase.from("schedule_weeks").upsert({ tenant_id: tenant.id, work_group_id: wg, week_start: week, status: "confirmed", confirmed_at: new Date().toISOString() }, { onConflict: "tenant_id,work_group_id,week_start" }));
   }, "Settimana confermata");
-  const change = (s: Shift, action: "update" | "delete", patch: Record<string, unknown> = {}) => run(async () => {
+  const change = (s: Shift, action: "update" | "delete", patch: { employee_id?: string | null } = {}) => run(async () => {
     const wg = s.roles?.departments?.work_group_id;
     if (!confirmed(wg)) {
       if (action === "delete") await must(supabase.from("shifts").delete().eq("id", s.id));
@@ -86,9 +86,9 @@ function Planning({ tenant }: { tenant: Tenant }) {
     if (leave && !s.employee_id) throw new Error("Per ferie o permesso il turno deve avere una persona assegnata");
     const mins = (new Date(s.ends_at).getTime() - new Date(s.starts_at).getTime()) / 60000;
     const { error } = await supabase.rpc("apply_shift_change", {
-      p_tenant: tenant.id, p_action: action, p_shift_id: s.id, p_patch: patch as never, p_reason: reason, p_note: note || undefined,
-      p_employee_id: leave ? s.employee_id! : undefined, p_debit_centihours: leave ? Math.round(mins / 60 * 100) : undefined,
-      p_vacation_year: vacationYear(tenant.vacation_year_start_month),
+      p_tenant: tenant.id, p_action: action, p_shift_id: s.id, p_patch: patch as never, p_reason: reason, p_vacation_year: vacationYear(tenant.vacation_year_start_month),
+      ...(note ? { p_note: note } : {}),
+      ...(leave ? { p_employee_id: s.employee_id!, p_debit_centihours: Math.round(mins / 60 * 100) } : {}),
     });
     if (error) throw new Error(error.message);
   }, "Modifica registrata");
