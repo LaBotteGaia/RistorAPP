@@ -102,6 +102,9 @@ function WizardPage() {
                 Questa schermata non è ancora pronta. Puoi proseguire e tornarci più avanti: nulla di quanto configurato va perso.
               </p>
               {current === 4 && <Button className="mt-6" onClick={() => advance(4)}>Prosegui al passo 5</Button>}
+              {current === 6 && (reached > 6
+                ? <p className="mt-6 font-medium text-primary">Configurazione completata. Potrai tornare su ogni passo in qualsiasi momento.</p>
+                : <Button className="mt-6" onClick={() => advance(6)}>Completa la configurazione</Button>)}
             </div>
           )}
         </section>

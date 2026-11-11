@@ -160,10 +160,12 @@ export type Database = {
         Row: {
           config_version_id: string
           department_id: string
+          end_time: string | null
           headcount: number
           id: string
           location_id: string
           role_id: string | null
+          service_window_id: string | null
           start_time: string
           tenant_id: string
           weekday: number
@@ -171,10 +173,12 @@ export type Database = {
         Insert: {
           config_version_id: string
           department_id: string
+          end_time?: string | null
           headcount?: number
           id?: string
           location_id: string
           role_id?: string | null
+          service_window_id?: string | null
           start_time: string
           tenant_id: string
           weekday: number
@@ -182,10 +186,12 @@ export type Database = {
         Update: {
           config_version_id?: string
           department_id?: string
+          end_time?: string | null
           headcount?: number
           id?: string
           location_id?: string
           role_id?: string | null
+          service_window_id?: string | null
           start_time?: string
           tenant_id?: string
           weekday?: number
@@ -196,6 +202,13 @@ export type Database = {
             columns: ["department_id"]
             isOneToOne: false
             referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "department_day_slots_service_window_id_fkey"
+            columns: ["service_window_id"]
+            isOneToOne: false
+            referencedRelation: "service_windows"
             referencedColumns: ["id"]
           },
           {
