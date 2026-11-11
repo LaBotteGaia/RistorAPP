@@ -15,6 +15,13 @@
       "when": 1794409292165,
       "tag": "0001_lead_changes_without_reason",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794410416651,
+      "tag": "0002_role_start_and_weekly_plan",
+      "breakpoints": true
     }
   ]
 }
