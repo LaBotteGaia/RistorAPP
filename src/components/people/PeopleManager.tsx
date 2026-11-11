@@ -17,7 +17,7 @@ type Loc = { id: string; name: string };
 type Role = { id: string; name: string; location_id: string; departments: { name: string } | null };
 type CP = { id: string; name: string; code: string; max_weekly_minutes: number | null };
 type Contract = { id: string; employee_id: string; kind: string; weekly_contract_minutes: number | null };
-type Link = { employee_id: string; location_id?: string; role_id?: string; is_primary?: boolean };
+type Link = { employee_id: string; location_id?: string; role_id?: string; is_primary?: boolean; level?: number };
 type Ledger = { employee_id: string; leave_kind: string; amount_centihours: number };
 type Pref = { employee_id: string; weekday: number; window_code: string; pref: string };
 type ContractKind = (typeof CONTRACT_KINDS)[number]["value"];
@@ -39,7 +39,7 @@ export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: stri
         must(supabase.from("roles").select("id,name,location_id,departments(name)").eq("tenant_id", tenantId).is("archived_at", null).order("sort_order").order("name")),
         must(supabase.from("contract_profiles").select("id,name,code,max_weekly_minutes").eq("tenant_id", tenantId).order("name")),
         must(supabase.from("employee_locations").select("employee_id,location_id").eq("tenant_id", tenantId)),
-        must(supabase.from("employee_roles").select("employee_id,role_id,is_primary").eq("tenant_id", tenantId)),
+        must(supabase.from("employee_roles").select("employee_id,role_id,is_primary,level").eq("tenant_id", tenantId)),
         must(supabase.from("leave_ledger").select("employee_id,leave_kind,amount_centihours").eq("tenant_id", tenantId).eq("vacation_year", year)),
         must(supabase.from("employment_contracts").select("id,employee_id,kind,weekly_contract_minutes").eq("tenant_id", tenantId)),
         must(supabase.from("employee_service_prefs").select("employee_id,weekday,window_code,pref").eq("tenant_id", tenantId)),
@@ -65,13 +65,19 @@ export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: stri
     if (on) {
       if (!d.el.some((x) => x.employee_id === e.id && x.location_id === r.location_id))
         await must(supabase.from("employee_locations").insert({ tenant_id: tenantId, employee_id: e.id, location_id: r.location_id }));
-      await must(supabase.from("employee_roles").insert({ tenant_id: tenantId, employee_id: e.id, role_id: r.id, is_primary: !d.er.some((x) => x.employee_id === e.id) }));
+      await must(supabase.from("employee_roles").insert({ tenant_id: tenantId, employee_id: e.id, role_id: r.id, is_primary: !d.er.some((x) => x.employee_id === e.id), level: d.er.some((x) => x.employee_id === e.id) ? 2 : 1 }));
     } else await must(supabase.from("employee_roles").delete().eq("employee_id", e.id).eq("role_id", r.id));
   });
 
   const setPrimary = (e: Emp, roleId: string) => run(async () => {
-    await must(supabase.from("employee_roles").update({ is_primary: false }).eq("employee_id", e.id));
-    if (roleId) await must(supabase.from("employee_roles").update({ is_primary: true }).eq("employee_id", e.id).eq("role_id", roleId));
+    await must(supabase.from("employee_roles").update({ is_primary: false, level: 2 }).eq("employee_id", e.id).eq("is_primary", true));
+    if (roleId) await must(supabase.from("employee_roles").update({ is_primary: true, level: 1 }).eq("employee_id", e.id).eq("role_id", roleId));
+  });
+  const setLevel = (e: Emp, roleId: string, level: number) => run(async () => {
+    if (level === 1) {
+      await must(supabase.from("employee_roles").update({ is_primary: false, level: 2 }).eq("employee_id", e.id).eq("is_primary", true));
+      await must(supabase.from("employee_roles").update({ is_primary: true, level: 1 }).eq("employee_id", e.id).eq("role_id", roleId));
+    } else await must(supabase.from("employee_roles").update({ is_primary: false, level }).eq("employee_id", e.id).eq("role_id", roleId));
   });
 
   return (
@@ -148,11 +154,23 @@ export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: stri
                         {roles.length === 0 && <span className="text-xs text-muted-foreground">Nessuna mansione definita al passo 3.</span>}
                         {roles.map((r) => {
                           const on = d.er.some((x) => x.employee_id === e.id && x.role_id === r.id);
+                          const link = d.er.find((x) => x.employee_id === e.id && x.role_id === r.id);
+                          const lv = link ? (link.is_primary ? 1 : link.level ?? 2) : 0;
                           return (
-                            <button key={r.id} aria-pressed={on} onClick={() => toggleRole(e, r, !on)}
-                              className={cn("rounded-full border px-3 py-1 text-sm", on ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-muted")}>
-                              {r.departments?.name} · {r.name}{d.er.some((x) => x.employee_id === e.id && x.role_id === r.id && x.is_primary) && " ★"}
-                            </button>
+                            <span key={r.id} className="inline-flex items-center gap-1">
+                              <button aria-pressed={on} onClick={() => toggleRole(e, r, !on)}
+                                className={cn("rounded-full border px-3 py-1 text-sm", on ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-muted")}>
+                                {r.departments?.name} · {r.name}{lv === 1 && " ★"}
+                              </button>
+                              {on && (
+                                <select aria-label={`Livello ${r.name}`} value={lv} onChange={(ev) => setLevel(e, r.id, Number(ev.target.value))}
+                                  className="h-8 rounded-md border bg-background px-1 text-xs text-foreground">
+                                  <option value={1}>Principale</option>
+                                  <option value={2}>Supporto</option>
+                                  <option value={3}>Estrema necessità</option>
+                                </select>
+                              )}
+                            </span>
                           );
                         })}
                       </div>
@@ -201,7 +219,7 @@ function NewPerson({ onDone, tenantId, year, cps, locs, roles, run }: { onDone: 
           const today = new Date().toISOString().slice(0, 10);
           await must(supabase.from("employment_contracts").insert({ tenant_id: tenantId, employee_id: e.id, kind, weekly_contract_minutes: wm, valid_period: `[${today},)` }));
           if (loc) await must(supabase.from("employee_locations").insert({ tenant_id: tenantId, employee_id: e.id, location_id: loc }));
-          if (loc && role) await must(supabase.from("employee_roles").insert({ tenant_id: tenantId, employee_id: e.id, role_id: role, is_primary: true }));
+          if (loc && role) await must(supabase.from("employee_roles").insert({ tenant_id: tenantId, employee_id: e.id, role_id: role, is_primary: true, level: 1 }));
           const led = [["ferie", c(ferie)], ["permesso", c(perm)]].filter(([, v]) => (v as number) > 0)
             .map(([k, v]) => ({ tenant_id: tenantId, employee_id: e.id, leave_kind: k as "ferie" | "permesso", vacation_year: year, kind: "carry_over" as const, amount_centihours: v as number, note: "Saldo iniziale" }));
           if (led.length) await must(supabase.from("leave_ledger").insert(led));
