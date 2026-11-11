@@ -1,0 +1,81 @@
+export type LocationKind = "pubblico_esercizio" | "bistrot" | "agriturismo" | "pizzeria";
+export type WorkGroupCode = "sala" | "cucina" | "pizzeria" | "bar";
+
+export const LOCATION_KINDS: { value: LocationKind; label: string }[] = [
+  { value: "pubblico_esercizio", label: "Pubblico esercizio" },
+  { value: "bistrot", label: "Bistrot" },
+  { value: "agriturismo", label: "Agriturismo" },
+  { value: "pizzeria", label: "Pizzeria" },
+];
+
+export const PRESET_WORK_GROUPS: Record<LocationKind, WorkGroupCode[]> = {
+  pubblico_esercizio: ["sala", "cucina", "bar"],
+  bistrot: ["sala", "cucina"],
+  agriturismo: ["sala", "cucina"],
+  pizzeria: ["sala", "cucina", "pizzeria"],
+};
+
+export const PRESET_AREAS: Record<WorkGroupCode, string[]> = {
+  sala: ["Sala Principale", "Dehors"],
+  cucina: ["Linea Calda", "Lavaggio"],
+  pizzeria: ["Forno", "Banco Pizze"],
+  bar: ["Banco Bar"],
+};
+
+export type WindowPreset = { code: string; label: string; open: string; close: string };
+const W = {
+  colazione: { code: "colazione", label: "Colazione", open: "07:00", close: "11:00" },
+  pranzo: { code: "pranzo", label: "Pranzo", open: "12:00", close: "15:00" },
+  aperitivo: { code: "aperitivo", label: "Aperitivo", open: "18:00", close: "20:00" },
+  cena: { code: "cena", label: "Cena", open: "19:00", close: "23:30" },
+};
+export const PRESET_WINDOWS: Record<LocationKind, WindowPreset[]> = {
+  pubblico_esercizio: [W.colazione, W.pranzo, W.aperitivo, W.cena],
+  bistrot: [W.pranzo, { ...W.cena, close: "00:30" }],
+  agriturismo: [{ ...W.pranzo, open: "12:30", close: "15:30" }, { ...W.cena, open: "19:30", close: "23:00" }],
+  pizzeria: [W.pranzo, { ...W.cena, open: "18:30", close: "01:30" }],
+};
+
+export type RolePreset = { code: string; name: string; offset: number; critical?: boolean; heavy?: boolean };
+export const PRESET_ROLES: Record<WorkGroupCode, RolePreset[]> = {
+  cucina: [
+    { code: "chef", name: "Chef", offset: -30, critical: true },
+    { code: "aiuto_cuoco", name: "Aiuto cuoco", offset: 0 },
+    { code: "lavapiatti", name: "Lavapiatti", offset: 45, heavy: true },
+  ],
+  sala: [
+    { code: "resp_sala", name: "Responsabile di sala", offset: 30, critical: true },
+    { code: "cameriere", name: "Cameriere", offset: 30, heavy: true },
+    { code: "cassa", name: "Cassa e sala", offset: 30 },
+  ],
+  pizzeria: [
+    { code: "pizzaiolo", name: "Pizzaiolo", offset: -15, critical: true },
+    { code: "aiuto_pizzaiolo", name: "Aiuto pizzaiolo", offset: 0 },
+  ],
+  bar: [
+    { code: "barista", name: "Barista", offset: 15 },
+    { code: "barista_colazioni", name: "Barista colazioni", offset: 0 },
+  ],
+};
+
+export const OFFSET_MIN = -60;
+export const OFFSET_MAX = 60;
+export const OFFSET_STEP = 15;
+
+/** Un orario sotto la soglia di rollover appartiene al giorno operativo precedente. */
+export function crossesMidnight(open: string, close: string): boolean {
+  return close < open;
+}
+
+export function slugify(s: string): string {
+  return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+}
+
+export const WIZARD_STEPS = [
+  { n: 1, title: "Gruppo e locali" },
+  { n: 2, title: "Struttura operativa" },
+  { n: 3, title: "Mansioni e deflusso" },
+  { n: 4, title: "Contratti e regole" },
+  { n: 5, title: "Presidio minimo" },
+  { n: 6, title: "Persone, ferie e verifica" },
+] as const;
