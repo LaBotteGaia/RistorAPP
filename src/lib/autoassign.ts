@@ -1,5 +1,5 @@
 /** Assegnazione automatica delle persone ai turni liberi. Pura: nessun accesso al database. */
-export type AShift = { id: string; role_id: string; employee_id: string | null; weekday: number; window_code: string | null; start: number; end: number; dept?: string };
+export type AShift = { id: string; role_id: string; employee_id: string | null; weekday: number; window_code: string | null; start: number; end: number; dept?: string | undefined };
 export type ACand = {
   id: string;
   roles: { role_id: string; primary: boolean }[];
