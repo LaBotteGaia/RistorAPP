@@ -34,3 +34,4 @@ use the editor.
 - Location config (service-window hours, role offsets) is stored per `location_config_versions` row; shifts store concrete instants, so editing config never rewrites past shifts.
 - Edits to shifts in confirmed weeks go through the `apply_shift_change` RPC, which sets the required reason; direct updates are rejected by trigger.
 - Wizard presets live in `src/lib/presets.ts`; each wizard step writes directly to the database so the wizard can resume anywhere.
+- Location templates are stored as a JSON snapshot per tenant and applied additively (only missing departments/windows are created). Why: reuse across locations without overwriting existing setup.
