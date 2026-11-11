@@ -1,5 +1,13 @@
 {
   "version": "7",
   "dialect": "postgresql",
-  "entries": []
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1794409278219,
+      "tag": "0000_schema_v4_turni_ferie",
+      "breakpoints": true
+    }
+  ]
 }
