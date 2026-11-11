@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { StepCard } from "@/components/wizard/StepCard";
 import { cn } from "@/lib/utils";
 
-type Emp = { id: string; full_name: string; active: boolean; contract_profile_id: string | null; min_shifts_week: number | null; max_shifts_week: number | null; max_shifts_by_window: Record<string, number> };
+type Emp = { id: string; full_name: string; active: boolean; contract_profile_id: string | null; min_shifts_week: number | null; max_shifts_week: number | null; max_shifts_by_window: Record<string, number>; split_pref: string };
 type Loc = { id: string; name: string };
 type Role = { id: string; name: string; location_id: string; departments: { name: string } | null };
 type CP = { id: string; name: string; code: string; max_weekly_minutes: number | null };
@@ -34,7 +34,7 @@ export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: stri
     queryKey: key,
     queryFn: async () => {
       const [emps, locs, roles, cps, el, er, led, ct, prefs, wins] = await Promise.all([
-        must(supabase.from("employees").select("id,full_name,active,contract_profile_id,min_shifts_week,max_shifts_week,max_shifts_by_window").eq("tenant_id", tenantId).order("full_name")),
+        must(supabase.from("employees").select("id,full_name,active,contract_profile_id,min_shifts_week,max_shifts_week,max_shifts_by_window,split_pref").eq("tenant_id", tenantId).order("full_name")),
         must(supabase.from("locations").select("id,name").eq("tenant_id", tenantId).order("created_at")),
         must(supabase.from("roles").select("id,name,location_id,departments(name)").eq("tenant_id", tenantId).is("archived_at", null).order("sort_order").order("name")),
         must(supabase.from("contract_profiles").select("id,name,code,max_weekly_minutes").eq("tenant_id", tenantId).order("name")),
@@ -122,6 +122,16 @@ export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: stri
             </div>
             <ShiftLimits e={e} wins={d.wins} onSave={(week, byWin) => run(() => must(supabase.from("employees").update({ max_shifts_week: week, max_shifts_by_window: byWin }).eq("id", e.id)))}
               onMin={(n) => run(() => must(supabase.from("employees").update({ min_shifts_week: n }).eq("id", e.id)))} />
+            <div className="mt-4 rounded-lg bg-muted/40 p-3">
+              <p className="text-sm font-semibold text-foreground">Turni singoli o spezzati</p>
+              <p className="text-xs text-muted-foreground">Spezzato = pranzo e cena nello stesso giorno. La preferenza viene favorita nell'assegnazione automatica, senza bloccare.</p>
+              <div className="mt-2 grid grid-cols-3 gap-1">
+                {([["neutral", "Indifferente"], ["single", "Preferisce singoli"], ["split", "Preferisce spezzati"]] as const).map(([v, l]) => (
+                  <button key={v} onClick={() => run(() => must(supabase.from("employees").update({ split_pref: v }).eq("id", e.id)))}
+                    className={cn("min-h-10 rounded-md border px-2 text-xs", (e.split_pref ?? "neutral") === v ? "border-primary bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-muted")}>{l}</button>
+                ))}
+              </div>
+            </div>
             <PrefGrid prefs={d.prefs.filter((p) => p.employee_id === e.id)} wins={d.wins}
               onSet={(weekday, window_code, pref) => run(() => pref
                 ? must(supabase.from("employee_service_prefs").upsert({ tenant_id: tenantId, employee_id: e.id, weekday, window_code, pref }))

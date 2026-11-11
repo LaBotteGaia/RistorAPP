@@ -9,6 +9,7 @@ export type ACand = {
   minShifts?: number | null; // turni minimi a settimana (precedenza finché non raggiunti)
   maxShiftsByWindow?: Record<string, number>; // per fascia (codice)
   busy: { start: number; end: number }[]; // ferie/permessi approvati
+  splitPref?: "neutral" | "single" | "split"; // preferisce turni singoli o spezzati (pranzo + cena)
   flexible?: boolean; // a chiamata/collaboratori/tirocinanti: ore solo indicative, riempiono i buchi per ultimi
 };
 /** Inquadramenti con ore indicative: subentrano dopo i contratti a ore e possono sforare. */
@@ -182,7 +183,13 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
     const below = (c: ACand) => c.minShifts != null && (load.get(c.id) ?? []).filter((x) => x.weekday >= 0 && x.weekday <= 6).length < c.minShifts;
     const nWeek = (c: ACand) => (load.get(c.id) ?? []).filter((x) => x.weekday >= 0 && x.weekday <= 6).length;
     const over = (c: ACand) => Math.max(0, nWeek(c) + 1 - LEVEL_SHIFTS);
-    const score = (c: ACand) =>
+    const splitScore = (c: ACand) => {
+      const same = (load.get(c.id) ?? []).filter((x) => x.weekday === s.weekday);
+      if (!c.splitPref || c.splitPref === "neutral") return 0;
+      if (same.length) return c.splitPref === "split" ? 250 : -250;
+      return 0;
+    };
+    const score = (c: ACand) => splitScore(c) +
       // contratti a ore prima, a chiamata/collaboratori come riempitivi (ma la mansione chiave principale resta prioritaria)
       (c.flexible ? -350 : 0) -
       // livellamento: penalità crescente oltre la soglia, e lieve preferenza per chi ha meno presenze

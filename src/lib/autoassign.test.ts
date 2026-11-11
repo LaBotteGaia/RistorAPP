@@ -187,3 +187,18 @@ describe("turni sfavoriti", () => {
     expect(autoAssign(sh, [c], DEFAULT_RULES).get("s")).toBe("a");
   });
 });
+
+describe("preferenza turni spezzati", () => {
+  const mk = (id: string, start: number): AShift => ({ id, role_id: "r", employee_id: null, weekday: 0, window_code: id, start, end: start + 3 * 3600000 });
+  const shifts = [mk("pranzo", 12 * 3600000), mk("cena", 19 * 3600000)];
+  const c = (id: string, splitPref: ACand["splitPref"]): ACand => ({ id, roles: [{ role_id: "r", primary: true }], prefs: [], weeklyLimitMin: null, busy: [], splitPref });
+  const rules = { ...DEFAULT_RULES, minDaysOff: 0, minRestHours: 0, noCloseOpen: false };
+  it("chi preferisce lo spezzato fa pranzo e cena", () => {
+    const out = autoAssign(shifts, [c("a", "split"), c("b", "neutral")], rules);
+    expect(out.get("pranzo")).toBe(out.get("cena"));
+  });
+  it("chi preferisce i singoli non fa lo spezzato se c'è altri", () => {
+    const out = autoAssign(shifts, [c("a", "single"), c("b", "single")], rules);
+    expect(out.get("pranzo")).not.toBe(out.get("cena"));
+  });
+});
