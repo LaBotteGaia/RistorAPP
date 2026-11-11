@@ -52,12 +52,12 @@ describe("autoAssign", () => {
 describe("regole di rotazione", () => {
   const free = { ...DEFAULT_RULES, minRestHours: 0, maxDaysInRow: 0 };
   it("chi chiude il venerdì sera non apre alle 9 del sabato", () => {
-    const r = autoAssign([sh("vp", 4, "pranzo", 9, 15, "x"), sh("ven", 4, "cena", 19, 24), sh("sab", 5, "pranzo", 9, 15), sh("sc", 5, "cena", 19, 24, "x")], [cand("a")], free);
+    const r = autoAssign([sh("vp", 4, "pranzo", 9, 15, "x"), sh("ven", 4, "cena", 17, 24), sh("sab", 5, "pranzo", 9, 15), sh("sc", 5, "cena", 19, 24, "x")], [cand("a")], free);
     expect(r.get("ven")).toBe("a");
     expect(r.get("sab")).toBeUndefined();
   });
   it("rispetta 11 ore di riposo tra due turni", () => {
-    const r = autoAssign([sh("a1", 0, "cena", 19, 23), sh("a2", 1, "pranzo", 9, 15)], [cand("a")], { ...DEFAULT_RULES, noCloseOpen: false });
+    const r = autoAssign([sh("a1", 0, "cena", 17, 24), sh("a2", 1, "pranzo", 9, 15)], [cand("a")], { ...DEFAULT_RULES, noCloseOpen: false });
     expect(r.get("a2")).toBeUndefined();
   });
   it("non supera 6 giorni consecutivi", () => {
@@ -143,5 +143,32 @@ describe("regole di rotazione", () => {
   });
   it("capienza serale: 7 sere con tetto 3 richiedono 3 persone", () => {
     expect(eveningCapacityNeed(7, 3)).toBe(3);
+  });
+});
+
+describe("priorità contratti e livellamento", () => {
+  const R = { ...DEFAULT_RULES, minDaysOff: 0, maxDaysInRow: 0 };
+  it("un contratto a ore passa davanti a uno a chiamata", () => {
+    const r = autoAssign([sh("s", 0, "pranzo", 11, 15)], [cand("ch", { flexible: true, weeklyLimitMin: 1800 }), cand("pt", { weeklyLimitMin: 1200 })], R);
+    expect(r.get("s")).toBe("pt");
+  });
+  it("chi è a chiamata può sforare le ore indicative per non lasciare il turno scoperto", () => {
+    const r = autoAssign([sh("s1", 0, "pranzo", 11, 15), sh("s2", 1, "pranzo", 11, 15)], [cand("ch", { flexible: true, weeklyLimitMin: 300 })], R);
+    expect(r.get("s2")).toBe("ch");
+  });
+  it("un contratto a ore non sfora il proprio monte ore", () => {
+    const r = autoAssign([sh("s1", 0, "pranzo", 11, 15), sh("s2", 1, "pranzo", 11, 15)], [cand("pt", { weeklyLimitMin: 300 })], R);
+    expect(r.get("s2")).toBeUndefined();
+  });
+  it("assegna prima i turni più lunghi", () => {
+    const r = autoAssign([sh("corto", 0, "pranzo", 11, 14), sh("lungo", 1, "pranzo", 10, 16)], [cand("a", { weeklyLimitMin: 360, flexible: false })], R);
+    expect(r.get("lungo")).toBe("a");
+    expect(r.get("corto")).toBeUndefined();
+  });
+  it("oltre 5 turni preferisce chi ne ha meno anche con più ore residue", () => {
+    const days = [0, 1, 2, 3, 4].map((d) => sh(`p${d}`, d, "pranzo", 11, 15));
+    const pre = days.map((s) => ({ ...s, employee_id: "big" }));
+    const r = autoAssign([...pre, sh("x", 5, "pranzo", 11, 15)], [cand("big", { weeklyLimitMin: 2400 }), cand("small", { weeklyLimitMin: 1200 })], R);
+    expect(r.get("x")).toBe("small");
   });
 });
