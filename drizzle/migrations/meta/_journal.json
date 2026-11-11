@@ -57,6 +57,13 @@
       "when": 1794414645201,
       "tag": "0007_employee_service_prefs",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794416281269,
+      "tag": "0008_trainee_contract_kinds",
+      "breakpoints": true
     }
   ]
 }

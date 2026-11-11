@@ -384,7 +384,7 @@ export type Database = {
       employees: {
         Row: {
           active: boolean
-          contract_profile_id: string
+          contract_profile_id: string | null
           full_name: string
           id: string
           tenant_id: string
@@ -392,7 +392,7 @@ export type Database = {
         }
         Insert: {
           active?: boolean
-          contract_profile_id: string
+          contract_profile_id?: string | null
           full_name: string
           id?: string
           tenant_id: string
@@ -400,7 +400,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
-          contract_profile_id?: string
+          contract_profile_id?: string | null
           full_name?: string
           id?: string
           tenant_id?: string
@@ -1515,6 +1515,8 @@ export type Database = {
         | "collaborazione_coordinata"
         | "socio_lavoratore"
         | "collaboratore_familiare"
+        | "tirocinante"
+        | "stagista"
       leave_kind: "ferie" | "permesso" | "rol" | "ex_festivita"
       leave_status: "proposed" | "agreed" | "rejected" | "cancelled"
       ledger_kind: "accrual" | "usage" | "carry_over" | "expiry" | "adjustment"
@@ -1661,6 +1663,8 @@ export const Constants = {
         "collaborazione_coordinata",
         "socio_lavoratore",
         "collaboratore_familiare",
+        "tirocinante",
+        "stagista",
       ],
       leave_kind: ["ferie", "permesso", "rol", "ex_festivita"],
       leave_status: ["proposed", "agreed", "rejected", "cancelled"],
