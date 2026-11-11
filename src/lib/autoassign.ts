@@ -3,7 +3,7 @@ export type AShift = { id: string; role_id: string; employee_id: string | null; 
 export type ACand = {
   id: string;
   roles: { role_id: string; primary: boolean }[];
-  prefs: { weekday: number; window_code: string; pref: "never" | "always" }[];
+  prefs: { weekday: number; window_code: string; pref: "never" | "always" | "avoid" }[];
   weeklyLimitMin: number | null;
   maxShifts?: number | null; // turni massimi a settimana (superabili solo in estrema ratio)
   minShifts?: number | null; // turni minimi a settimana (precedenza finché non raggiunti)
@@ -97,10 +97,13 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
   const load = new Map<string, AShift[]>();
   const mins = new Map<string, number>();
   const wkend = new Map<string, number>();
+  const avoided = new Map<string, number>(); // turni sfavoriti già ricevuti: il sacrificio ruota tra tutti
   const book = (e: string, s: AShift, counts: boolean) => {
     load.set(e, [...(load.get(e) ?? []), s]);
     if (!counts) return;
     mins.set(e, (mins.get(e) ?? 0) + (s.end - s.start) / 60000);
+    const c0 = cands.find((c) => c.id === e);
+    if (c0?.prefs.some((p) => p.pref === "avoid" && matches(p, s))) avoided.set(e, (avoided.get(e) ?? 0) + 1);
     if (isWeekend(s)) wkend.set(e, (wkend.get(e) ?? 0) + 1);
   };
   for (const s of history) if (s.employee_id) book(s.employee_id, s, false);
@@ -185,7 +188,8 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
       // livellamento: penalità crescente oltre la soglia, e lieve preferenza per chi ha meno presenze
       over(c) * over(c) * 120 - nWeek(c) * 8 +
       (below(c) ? 500 : 0) +
-      (c.prefs.some((p) => p.pref === "always" && matches(p, s)) ? 1000 : 0) +
+      (c.prefs.some((p) => p.pref === "always" && matches(p, s)) ? 1000 : 0) -
+      (c.prefs.some((p) => p.pref === "avoid" && matches(p, s)) ? 150 + (avoided.get(c.id) ?? 0) * 120 : 0) +
       // la mansione principale prevale su rotazione e monte ore; le figure chiave restano libere per il loro ruolo
       (c.roles.some((r) => r.role_id === s.role_id && r.primary) ? 400 : 0) -
       (keyPrimOnSecondary(c) ? 200 : 0) -

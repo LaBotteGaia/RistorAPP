@@ -146,7 +146,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
       const lim = ct?.bypass_hour_limits ? null : ct?.weekly_contract_minutes ?? cps.find((c) => c.id === e.contract_profile_id)?.max_weekly_minutes ?? null;
       return { id: e.id, weeklyLimitMin: lim, flexible: !!ct && FLEXIBLE_KINDS.has(ct.kind), maxShifts: e.max_shifts_week, minShifts: e.min_shifts_week, maxShiftsByWindow: (e.max_shifts_by_window ?? {}) as Record<string, number>,
         roles: er.filter((x) => x.employee_id === e.id).map((x) => ({ role_id: x.role_id, primary: x.is_primary })),
-        prefs: prefs.filter((x) => x.employee_id === e.id).map((x) => ({ weekday: x.weekday, window_code: x.window_code, pref: x.pref as "never" | "always" })),
+        prefs: prefs.filter((x) => x.employee_id === e.id).map((x) => ({ weekday: x.weekday, window_code: x.window_code, pref: x.pref as "never" | "always" | "avoid" })),
         // ferie approvate + turni già assegnati in altri locali: mai due posti nello stesso momento
         busy: [...leaves, ...other].filter((x) => x.employee_id === e.id).map((x) => ({ start: Date.parse(x.starts_at), end: Date.parse(x.ends_at) })) };
     });

@@ -244,13 +244,13 @@ function ContractEdit({ ct, onSave }: { ct: Contract; onSave: (kind: string, wm:
   );
 }
 
-const CYCLE: (string | null)[] = [null, "always", "never"];
+const CYCLE: (string | null)[] = [null, "always", "avoid", "never"];
 function PrefGrid({ prefs, wins, onSet }: { prefs: Pref[]; wins: [string, string][]; onSet: (d: number, w: string, p: string | null) => void }) {
   const rows: [string, string][] = [["*", "Tutto il giorno"], ...wins];
   return (
     <div className="mt-4 rounded-lg bg-muted/40 p-3">
       <p className="text-sm font-semibold text-foreground">Preferenze di servizio</p>
-      <p className="text-xs text-muted-foreground">Tocca una casella: neutro → preferito → detestato. I turni detestati non vengono mai assegnati in automatico.</p>
+      <p className="text-xs text-muted-foreground">Tocca una casella: neutro → preferito → sfavorito → indisponibile. Gli indisponibili non vengono mai assegnati in automatico; gli sfavoriti solo se serve, distribuendoli tra tutti.</p>
       <div className="mt-2 overflow-x-auto">
         <table className="w-full border-separate border-spacing-1 text-xs">
           <thead><tr><th />{WEEKDAYS.map((w) => <th key={w} className="font-semibold text-muted-foreground">{w.slice(0, 3)}</th>)}</tr></thead>
@@ -264,8 +264,8 @@ function PrefGrid({ prefs, wins, onSet }: { prefs: Pref[]; wins: [string, string
                   return (
                     <td key={w}>
                       <button aria-label={`${label} ${w}`} onClick={() => onSet(i, code, next)}
-                        className={cn("h-8 w-full min-w-12 rounded-md border text-[11px]", cur === "always" ? "border-primary bg-primary text-primary-foreground" : cur === "never" ? "border-destructive bg-destructive text-destructive-foreground" : "bg-background text-muted-foreground hover:bg-muted")}>
-                        {cur === "always" ? "Preferito" : cur === "never" ? "Detestato" : "—"}
+                        className={cn("h-8 w-full min-w-12 rounded-md border text-[11px]", cur === "always" ? "border-primary bg-primary text-primary-foreground" : cur === "never" ? "border-destructive bg-destructive text-destructive-foreground" : cur === "avoid" ? "border-accent bg-accent text-accent-foreground" : "bg-background text-muted-foreground hover:bg-muted")}>
+                        {cur === "always" ? "Preferito" : cur === "never" ? "Indisponibile" : cur === "avoid" ? "Sfavorito" : "—"}
                       </button>
                     </td>
                   );

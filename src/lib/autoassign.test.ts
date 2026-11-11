@@ -172,3 +172,18 @@ describe("priorità contratti e livellamento", () => {
     expect(r.get("x")).toBe("small");
   });
 });
+
+describe("turni sfavoriti", () => {
+  it("preferisce chi non ha il turno sfavorito", async () => {
+    const { autoAssign, DEFAULT_RULES } = await import("./autoassign");
+    const sh = [{ id: "s", role_id: "r", employee_id: null, weekday: 0, window_code: "cena", start: 0, end: 3600000 }];
+    const mk = (id: string, avoid: boolean) => ({ id, roles: [{ role_id: "r", primary: true }], prefs: avoid ? [{ weekday: 0, window_code: "cena", pref: "avoid" as const }] : [], weeklyLimitMin: null, busy: [] });
+    expect(autoAssign(sh, [mk("a", true), mk("b", false)], DEFAULT_RULES).get("s")).toBe("b");
+  });
+  it("assegna comunque lo sfavorito se è l'unico disponibile", async () => {
+    const { autoAssign, DEFAULT_RULES } = await import("./autoassign");
+    const sh = [{ id: "s", role_id: "r", employee_id: null, weekday: 0, window_code: "cena", start: 0, end: 3600000 }];
+    const c = { id: "a", roles: [{ role_id: "r", primary: true }], prefs: [{ weekday: 0, window_code: "cena", pref: "avoid" as const }], weeklyLimitMin: null, busy: [] };
+    expect(autoAssign(sh, [c], DEFAULT_RULES).get("s")).toBe("a");
+  });
+});

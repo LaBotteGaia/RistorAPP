@@ -1,0 +1,2 @@
+ALTER TABLE public.employee_service_prefs DROP CONSTRAINT IF EXISTS employee_service_prefs_pref_check;
+ALTER TABLE public.employee_service_prefs ADD CONSTRAINT employee_service_prefs_pref_check CHECK (pref IN ('never','always','avoid'));
