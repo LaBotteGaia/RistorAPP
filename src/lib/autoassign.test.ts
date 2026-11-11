@@ -145,3 +145,30 @@ describe("regole di rotazione", () => {
     expect(eveningCapacityNeed(7, 3)).toBe(3);
   });
 });
+
+describe("priorità contratti e livellamento", () => {
+  const R = { ...DEFAULT_RULES, minDaysOff: 0, maxDaysInRow: 0 };
+  it("un contratto a ore passa davanti a uno a chiamata", () => {
+    const r = autoAssign([sh("s", 0, "pranzo", 11, 15)], [cand("ch", { flexible: true, weeklyLimitMin: 1800 }), cand("pt", { weeklyLimitMin: 1200 })], R);
+    expect(r.get("s")).toBe("pt");
+  });
+  it("chi è a chiamata può sforare le ore indicative per non lasciare il turno scoperto", () => {
+    const r = autoAssign([sh("s1", 0, "pranzo", 11, 15), sh("s2", 1, "pranzo", 11, 15)], [cand("ch", { flexible: true, weeklyLimitMin: 300 })], R);
+    expect(r.get("s2")).toBe("ch");
+  });
+  it("un contratto a ore non sfora il proprio monte ore", () => {
+    const r = autoAssign([sh("s1", 0, "pranzo", 11, 15), sh("s2", 1, "pranzo", 11, 15)], [cand("pt", { weeklyLimitMin: 300 })], R);
+    expect(r.get("s2")).toBeUndefined();
+  });
+  it("assegna prima i turni più lunghi", () => {
+    const r = autoAssign([sh("corto", 0, "pranzo", 11, 14), sh("lungo", 1, "pranzo", 10, 16)], [cand("a", { weeklyLimitMin: 360, flexible: false })], R);
+    expect(r.get("lungo")).toBe("a");
+    expect(r.get("corto")).toBeUndefined();
+  });
+  it("oltre 5 turni preferisce chi ne ha meno anche con più ore residue", () => {
+    const days = [0, 1, 2, 3, 4].map((d) => sh(`p${d}`, d, "pranzo", 11, 15));
+    const pre = days.map((s) => ({ ...s, employee_id: "big" }));
+    const r = autoAssign([...pre, sh("x", 5, "pranzo", 11, 15)], [cand("big", { weeklyLimitMin: 2400 }), cand("small", { weeklyLimitMin: 1200 })], R);
+    expect(r.get("x")).toBe("small");
+  });
+});
