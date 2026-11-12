@@ -17,6 +17,8 @@ export type ACand = {
 export const FLEXIBLE_KINDS = new Set(["chiamata", "collaborazione_coordinata", "collaboratore_familiare"]);
 /** Soglia oltre la quale ogni turno in più pesa sempre di più (livellamento verso il basso). */
 export const LEVEL_SHIFTS = 5;
+/** Tolleranza sul riposo minimo: le uscite reali variano di qualche minuto rispetto all'orario stabilito. */
+export const REST_TOLERANCE = 30 * 60000;
 
 /** Regole standard di rotazione, impostate per locale nella struttura operativa. */
 export type ScheduleRules = {
@@ -171,14 +173,17 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
         if (cap > 0 && counted.length >= cap) return false;
       }
       // Anti-spreco: una figura chiave non fa una mansione secondaria se il suo ruolo chiave è già presidiato in quel servizio.
-      if (strict && keyPrimOnSecondary(c) && keyCovered(keyPrim(c)!, s) && !closedYesterday(c)) return false;
+      // ...salvo dipendenti a ore fisse ancora lontani dal monte ore: meglio loro su un ruolo secondario che un collaboratore.
+      const farFromTarget = !c.flexible && !!c.weeklyLimitMin && (mins.get(c.id) ?? 0) < c.weeklyLimitMin * 0.85;
+      if (strict && keyPrimOnSecondary(c) && keyCovered(keyPrim(c)!, s) && !closedYesterday(c) && !farFromTarget) return false;
       if (isKey(s)) {
         if (rules.noSplitKeyEvening && sameDay.some((x) => isKey(x) && isEve(x) !== isEve(s))) return false;
       }
       if (rules.maxShiftsPerDay > 0 && sameDay.length >= rules.maxShiftsPerDay) return false;
       if (rules.minRestHours > 0 && mine.some((x) => x.weekday !== s.weekday &&
-        ((x.end <= s.start && s.start - x.end < rules.minRestHours * H) || (s.end <= x.start && x.start - s.end < rules.minRestHours * H)))) return false;
-      if (rules.noCloseOpen && mine.some((x) => (x.weekday === s.weekday - 1 && isClosing(x) && isOpening(s)) || (x.weekday === s.weekday + 1 && isClosing(s) && isOpening(x)))) return false;
+        ((x.end <= s.start && s.start - x.end < rules.minRestHours * H - REST_TOLERANCE) || (s.end <= x.start && x.start - s.end < rules.minRestHours * H - REST_TOLERANCE)))) return false;
+      // Chiusura → apertura: veto solo se il riposo reale è insufficiente; altrimenti è solo sconsigliato (vedi punteggio).
+      if (rules.noCloseOpen && mine.some((x) => (x.weekday === s.weekday - 1 && isClosing(x) && isOpening(s) && s.start - x.end < rules.minRestHours * H - REST_TOLERANCE) || (x.weekday === s.weekday + 1 && isClosing(s) && isOpening(x) && x.start - s.end < rules.minRestHours * H - REST_TOLERANCE))) return false;
       if (rules.maxDaysInRow > 0 && !sameDay.length && daysInRow(mine, s.weekday) > rules.maxDaysInRow) return false;
       if (rules.minDaysOff > 0 && !sameDay.length) {
         const wd = weekDays(mine); wd.add(s.weekday);
@@ -252,6 +257,7 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
       // sere ripartite tra pari ruolo in proporzione alle ore da contratto (chi ha più ore ne fa di più)
       (isEve(s) ? (eves(c) + 1) * 4500 / Math.max(10, (c.weeklyLimitMin ?? 2400) / 60) : 0) +
       jitter(s.id, c.id) -
+      (rules.noCloseOpen && (load.get(c.id) ?? []).some((x) => (x.weekday === s.weekday - 1 && isClosing(x) && isOpening(s)) || (x.weekday === s.weekday + 1 && isClosing(s) && isOpening(x))) ? 250 : 0) -
       (rules.rotate && lastWeek(c.id, s) ? 30 : 0) -
       (rules.fairWeekends && isWeekend(s) ? (wkend.get(c.id) ?? 0) * 20 : 0) -
       weOff(c) +
