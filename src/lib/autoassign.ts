@@ -215,6 +215,15 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
       if (!c.splitPref || c.splitPref === "neutral") return 0;
       return c.splitPref === "split" ? 250 : -250;
     };
+    // Chi vuole ancora giornate piene è attratto da un giorno in cui resta aperto anche l'altro servizio.
+    const splitPull = (c: ACand) => {
+      if (c.splitDaysTarget == null || c.splitDaysTarget === 0) return 0;
+      const mine = (load.get(c.id) ?? []).filter((x) => x.weekday >= 0 && x.weekday <= 6);
+      if (mine.some((x) => x.weekday === s.weekday)) return 0;
+      const byDay = new Map<number, number>(); for (const x of mine) byDay.set(x.weekday, (byDay.get(x.weekday) ?? 0) + 1);
+      if ([...byDay.values()].filter((n) => n >= 2).length >= c.splitDaysTarget) return 0;
+      return shifts.some((x) => x.id !== s.id && x.weekday === s.weekday && x.window_code !== s.window_code && !x.employee_id && !out.has(x.id) && lvl(c, x.role_id)) ? 300 : 0;
+    };
     // Equità nel segmento: chi ha lo stesso monte ore fa lo stesso numero di turni, festivi (dom) e prefestivi (sab, ven sera) ripartiti.
     const inDept = (c: ACand) => (load.get(c.id) ?? []).filter((x) => x.weekday >= 0 && x.weekday <= 6 && (s.dept == null || x.dept === s.dept));
     const kindOf = (x: AShift) => (x.weekday === 6 ? "fest" : isWeekend(x) ? "pref" : "fer");
@@ -226,7 +235,7 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
       const minN = Math.min(...pr.map(n)), minK = Math.min(...pr.map(nk));
       return (n(c) - minN) * 90 + (k !== "fer" ? (nk(c) - minK) * 70 : 0);
     };
-    const score = (c: ACand) => splitScore(c) - fair(c) + pctGap(c) * 700 +
+    const score = (c: ACand) => splitScore(c) - fair(c) + pctGap(c) * (lvl(c, s.role_id) === 1 ? 700 : 250) + splitPull(c) +
       // contratti a ore prima, a chiamata/collaboratori come riempitivi (ma la mansione chiave principale resta prioritaria)
       (c.flexible ? -350 : 0) -
       // livellamento: penalità crescente oltre la soglia, e lieve preferenza per chi ha meno presenze
