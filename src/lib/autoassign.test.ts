@@ -279,3 +279,11 @@ describe("priorità ai contratti fissi", () => {
     expect(autoAssign(shifts, cands).get("s1")).toBe("fisso");
   });
 });
+
+import { FLEXIBLE_KINDS as FK } from "./autoassign";
+import { test as t2, expect as e2 } from "vitest";
+t2("tirocinanti e stagisti hanno ore depositate come i contratti fissi", () => {
+  e2(FK.has("tirocinante")).toBe(false);
+  e2(FK.has("stagista")).toBe(false);
+  e2(FK.has("chiamata")).toBe(true);
+});

@@ -11,10 +11,10 @@ export type ACand = {
   busy: { start: number; end: number }[]; // ferie/permessi approvati
   splitPref?: "neutral" | "single" | "split"; // preferisce turni singoli o spezzati (pranzo + cena)
   splitDaysTarget?: number | null; // giorni con turno spezzato desiderati a settimana (null = automatico)
-  flexible?: boolean; // a chiamata/collaboratori/tirocinanti: ore solo indicative, riempiono i buchi per ultimi
+  flexible?: boolean; // a chiamata/collaboratori: ore solo indicative, riempiono i buchi per ultimi
 };
 /** Inquadramenti con ore indicative: subentrano dopo i contratti a ore e possono sforare. */
-export const FLEXIBLE_KINDS = new Set(["chiamata", "collaborazione_coordinata", "collaboratore_familiare", "tirocinante", "stagista"]);
+export const FLEXIBLE_KINDS = new Set(["chiamata", "collaborazione_coordinata", "collaboratore_familiare"]);
 /** Soglia oltre la quale ogni turno in più pesa sempre di più (livellamento verso il basso). */
 export const LEVEL_SHIFTS = 5;
 
