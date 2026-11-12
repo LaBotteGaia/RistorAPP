@@ -231,13 +231,13 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
       if ([...byDay.values()].filter((n) => n >= 2).length >= c.splitDaysTarget) return 0;
       if (!shifts.some((x) => x.id !== s.id && x.weekday === s.weekday && x.window_code !== s.window_code && !x.employee_id && !out.has(x.id) && lvl(c, x.role_id))) return 0;
       // giornate piene distanziate: niente attrazione accanto a un altro giorno di spezzato
-      return (byDay.get(s.weekday - 1) ?? 0) >= 2 || (byDay.get(s.weekday + 1) ?? 0) >= 2 ? 0 : 150;
+      return (byDay.get(s.weekday - 1) ?? 0) >= 2 || (byDay.get(s.weekday + 1) ?? 0) >= 2 ? 100 : 300;
     };
     // Alternanza tra pari mansione principale: chi ha lavorato ieri cede il passo a un collega che era a riposo.
     const workedOn = (c: ACand, d: number) => (load.get(c.id) ?? []).some((x) => x.weekday === d);
     const primOf = (c: ACand) => c.roles.find((r) => r.primary)?.role_id;
     const alternate = (c: ACand) => {
-      if (s.weekday <= 0 || workedOn(c, s.weekday) || !workedOn(c, s.weekday - 1)) return 0;
+      if (s.weekday <= 0 || splitPull(c) > 0 || workedOn(c, s.weekday) || !workedOn(c, s.weekday - 1)) return 0;
       const rival = ok.some((p) => p.id !== c.id && primOf(p) === primOf(c) && p.flexible === c.flexible && !workedOn(p, s.weekday - 1) && !workedOn(p, s.weekday));
       return rival ? 120 : 0;
     };
