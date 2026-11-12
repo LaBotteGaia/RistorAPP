@@ -229,8 +229,21 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
       if (mine.some((x) => x.weekday === s.weekday)) return 0;
       const byDay = new Map<number, number>(); for (const x of mine) byDay.set(x.weekday, (byDay.get(x.weekday) ?? 0) + 1);
       if ([...byDay.values()].filter((n) => n >= 2).length >= c.splitDaysTarget) return 0;
-      return shifts.some((x) => x.id !== s.id && x.weekday === s.weekday && x.window_code !== s.window_code && !x.employee_id && !out.has(x.id) && lvl(c, x.role_id)) ? 300 : 0;
+      if (!shifts.some((x) => x.id !== s.id && x.weekday === s.weekday && x.window_code !== s.window_code && !x.employee_id && !out.has(x.id) && lvl(c, x.role_id))) return 0;
+      // giornate piene distanziate: niente attrazione accanto a un altro giorno di spezzato
+      return (byDay.get(s.weekday - 1) ?? 0) >= 2 || (byDay.get(s.weekday + 1) ?? 0) >= 2 ? 200 : 320;
     };
+    // Alternanza tra pari mansione principale: chi ha lavorato ieri cede il passo a un collega che era a riposo.
+    const workedOn = (c: ACand, d: number) => (load.get(c.id) ?? []).some((x) => x.weekday === d);
+    const primOf = (c: ACand) => c.roles.find((r) => r.primary)?.role_id;
+    const alternate = (c: ACand) => {
+      if (s.weekday <= 0 || splitPull(c) > 0 || workedOn(c, s.weekday) || !workedOn(c, s.weekday - 1)) return 0;
+      const rival = ok.some((p) => p.id !== c.id && primOf(p) === primOf(c) && p.flexible === c.flexible && !workedOn(p, s.weekday - 1) && !workedOn(p, s.weekday));
+      return rival ? 120 : 0;
+    };
+    // Weekend ripartito: chi ha già lavorato ven/sab nel segmento è sfavorito sui giorni successivi del weekend.
+    const wkLoad = (c: ACand) => s.weekday < 5 ? 0 : new Set(inDeptAll(c).filter((x) => x.weekday >= 4 && x.weekday < s.weekday).map((x) => x.weekday)).size * 60;
+    const inDeptAll = (c: ACand) => (load.get(c.id) ?? []).filter((x) => x.weekday >= 0 && x.weekday <= 6 && (s.dept == null || x.dept === s.dept));
     // Equità nel segmento: chi ha lo stesso monte ore fa lo stesso numero di turni, festivi (dom) e prefestivi (sab, ven sera) ripartiti.
     const inDept = (c: ACand) => (load.get(c.id) ?? []).filter((x) => x.weekday >= 0 && x.weekday <= 6 && (s.dept == null || x.dept === s.dept));
     const kindOf = (x: AShift) => (x.weekday === 6 ? "fest" : isWeekend(x) ? "pref" : "fer");
@@ -242,7 +255,7 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
       const minN = Math.min(...pr.map(n)), minK = Math.min(...pr.map(nk));
       return (n(c) - minN) * 90 + (k !== "fer" ? (nk(c) - minK) * 70 : 0);
     };
-    const score = (c: ACand) => splitScore(c) - fair(c) + pctGap(c) * (lvl(c, s.role_id) === 1 ? 700 : 250) + splitPull(c) +
+    const score = (c: ACand) => splitScore(c) - fair(c) + pctGap(c) * (lvl(c, s.role_id) === 1 ? 700 : 250) + splitPull(c) - alternate(c) - wkLoad(c) +
       // contratti a ore prima, a chiamata/collaboratori come riempitivi (ma la mansione chiave principale resta prioritaria)
       (c.flexible ? -350 : 0) -
       // livellamento: penalità crescente oltre la soglia, e lieve preferenza per chi ha meno presenze

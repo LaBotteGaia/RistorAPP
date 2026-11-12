@@ -301,3 +301,13 @@ describe("riposo flessibile", () => {
     expect(no.get("o")).toBeUndefined();
   });
 });
+
+describe("alternanza", () => {
+  const R = { ...DEFAULT_RULES, minRestHours: 0, noCloseOpen: false, minDaysOff: 0, maxDaysInRow: 0, weekendOff: false, fairWeekends: false, rotate: false };
+  it("due pari ruolo si alternano invece di fare blocchi", () => {
+    const shifts = [0, 1, 2, 3].map((d) => sh(`p${d}`, d, "pranzo", 11, 15));
+    const r = autoAssign(shifts, [cand("a", { weeklyLimitMin: 2400 }), cand("b", { weeklyLimitMin: 2400 })], R);
+    expect(r.get("p0")).not.toBe(r.get("p1"));
+    expect(r.get("p1")).not.toBe(r.get("p2"));
+  });
+});
