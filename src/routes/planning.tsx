@@ -133,7 +133,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
       must(supabase.from("employee_roles").select("employee_id,role_id,is_primary,level").eq("tenant_id", tenant.id)),
       must(supabase.from("employee_service_prefs").select("employee_id,weekday,window_code,pref").eq("tenant_id", tenant.id)),
       must(supabase.from("employment_contracts").select("employee_id,kind,weekly_contract_minutes,bypass_hour_limits").eq("tenant_id", tenant.id)),
-      must(supabase.from("employees").select("id,contract_profile_id,min_shifts_week,max_shifts_week,max_shifts_by_window,split_pref,hour_margin_min").eq("tenant_id", tenant.id).eq("active", true)),
+      must(supabase.from("employees").select("id,contract_profile_id,min_shifts_week,max_shifts_week,max_shifts_by_window,split_pref,split_days_target,hour_margin_min").eq("tenant_id", tenant.id).eq("active", true)),
       must(supabase.from("contract_profiles").select("id,max_weekly_minutes").eq("tenant_id", tenant.id)),
       must(supabase.from("leave_requests").select("employee_id,starts_at,ends_at").eq("tenant_id", tenant.id).eq("status", "agreed").lt("starts_at", to).gt("ends_at", from)),
       must(supabase.from("employee_locations").select("employee_id").eq("location_id", loc!.id)),
