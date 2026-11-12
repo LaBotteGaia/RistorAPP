@@ -188,10 +188,12 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
     });
     // Oltre il tetto serale solo in caso limite: se nessuno è disponibile entro il tetto.
     // Mansioni di estrema necessità solo se nessun altro può coprire il turno.
-    let ok = pick(true, false);
-    if (!ok.length) ok = pick(false, false);
-    if (!ok.length) ok = pick(true, true);
-    if (!ok.length) ok = pick(false, true);
+    // Le ore da contratto dei dipendenti hanno sempre la precedenza: chiamate e collaboratori solo se nessun fisso può coprire.
+    const fixedFirst = (l: ACand[]) => (l.some((c) => !c.flexible) ? l.filter((c) => !c.flexible) : l);
+    let ok = fixedFirst(pick(true, false));
+    if (!ok.length) ok = fixedFirst(pick(false, false));
+    if (!ok.length) ok = fixedFirst(pick(true, true));
+    if (!ok.length) ok = fixedFirst(pick(false, true));
     const weOff = (c: ACand) => {
       if (!rules.weekendOff || (s.weekday !== 5 && s.weekday !== 6)) return 0;
       const other = s.weekday === 5 ? 6 : 5;
