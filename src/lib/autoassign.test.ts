@@ -286,6 +286,8 @@ t2("tirocinanti e stagisti hanno ore depositate come i contratti fissi", () => {
   e2(FK.has("tirocinante")).toBe(false);
   e2(FK.has("stagista")).toBe(false);
   e2(FK.has("chiamata")).toBe(true);
+});
+describe("riposo flessibile", () => {
   it("chi chiude alle 23 può aprire alle 9 del giorno dopo se il riposo basta (9h)", () => {
     const rules = { ...DEFAULT_RULES, minRestHours: 9, minDaysOff: 0 };
     const r = autoAssign([sh("c", 0, "cena", 17, 23), sh("o", 1, "pranzo", 9, 15), sh("l", 1, "pranzo", 11, 15, "altro")], [cand("a")], rules);
