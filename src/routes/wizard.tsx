@@ -57,6 +57,7 @@ function WizardPage() {
     const next = Math.max(reached, step + 1);
     await must(supabase.from("tenants").update({ setup_step: next }).eq("id", tenant.id));
     await qc.invalidateQueries({ queryKey: ["tenant"] });
+    if (step === 6) { toast.success("Configurazione completata"); navigate({ to: "/planning" }); return; }
     setView(Math.min(step + 1, 6));
   }
 
