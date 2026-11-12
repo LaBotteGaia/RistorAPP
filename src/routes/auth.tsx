@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import { landingPath } from "@/lib/landing";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,7 +31,7 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { if (user) navigate({ to: "/wizard" }); }, [user, navigate]);
+  useEffect(() => { if (user) landingPath().then((to) => navigate({ to, replace: true })); }, [user, navigate]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
