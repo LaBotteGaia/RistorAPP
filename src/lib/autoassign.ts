@@ -231,7 +231,7 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
     const fair = (c: ACand) => {
       const pr = peers(c); if (pr.length < 2) return 0;
       const k = kindOf(s);
-      const n = (p: ACand) => inDept(p).length, nk = (p: ACand) => inDept(p).filter((x) => kindOf(x) === k).length;
+      const n = (p: ACand) => new Set(inDept(p).map((x) => x.weekday)).size + (p.splitDaysTarget == null ? inDept(p).length / 2 : 0), nk = (p: ACand) => inDept(p).filter((x) => kindOf(x) === k).length;
       const minN = Math.min(...pr.map(n)), minK = Math.min(...pr.map(nk));
       return (n(c) - minN) * 90 + (k !== "fer" ? (nk(c) - minK) * 70 : 0);
     };
