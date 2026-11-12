@@ -267,3 +267,15 @@ describe("bilanciamento per % di contratto e giorni di spezzato", () => {
     expect(r.get("p1")).toBe(r.get("c1"));
   });
 });
+
+describe("priorità ai contratti fissi", () => {
+  it("un fisso con ore residue batte un chiamata anche se il chiamata ha preferenza e mansione principale", () => {
+    const base = Date.UTC(2026, 10, 30, 8);
+    const shifts = [{ id: "s1", role_id: "r", employee_id: null, dept: "d", weekday: 1, window_code: "pranzo", start: base, end: base + 5 * 3600000 }];
+    const cands = [
+      { id: "chiamata", weeklyLimitMin: 1800, flexible: true, roles: [{ role_id: "r", primary: true, level: 1 as const }], prefs: [{ weekday: 1, window_code: "*", pref: "always" as const }], busy: [] },
+      { id: "fisso", weeklyLimitMin: 2400, flexible: false, roles: [{ role_id: "r", primary: false, level: 2 as const }], prefs: [], busy: [] },
+    ];
+    expect(autoAssign(shifts, cands).get("s1")).toBe("fisso");
+  });
+});
