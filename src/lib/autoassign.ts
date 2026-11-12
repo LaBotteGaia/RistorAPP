@@ -10,6 +10,7 @@ export type ACand = {
   maxShiftsByWindow?: Record<string, number>; // per fascia (codice)
   busy: { start: number; end: number }[]; // ferie/permessi approvati
   splitPref?: "neutral" | "single" | "split"; // preferisce turni singoli o spezzati (pranzo + cena)
+  splitDaysTarget?: number | null; // giorni con turno spezzato desiderati a settimana (null = automatico)
   flexible?: boolean; // a chiamata/collaboratori/tirocinanti: ore solo indicative, riempiono i buchi per ultimi
 };
 /** Inquadramenti con ore indicative: subentrano dopo i contratti a ore e possono sforare. */
@@ -199,12 +200,20 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
     };
     const below = (c: ACand) => c.minShifts != null && (load.get(c.id) ?? []).filter((x) => x.weekday >= 0 && x.weekday <= 6).length < c.minShifts;
     const nWeek = (c: ACand) => (load.get(c.id) ?? []).filter((x) => x.weekday >= 0 && x.weekday <= 6).length;
-    const over = (c: ACand) => Math.max(0, nWeek(c) + 1 - LEVEL_SHIFTS);
+    // Livellamento a numero di turni solo per i contratti flessibili; quelli a ore si bilanciano per % di contratto svolta.
+    const over = (c: ACand) => (c.flexible || c.weeklyLimitMin == null ? Math.max(0, nWeek(c) + 1 - LEVEL_SHIFTS) : 0);
+    const pctGap = (c: ACand) => (c.flexible || !c.weeklyLimitMin ? 0 : Math.max(0, 1 - (mins.get(c.id) ?? 0) / c.weeklyLimitMin));
     const splitScore = (c: ACand) => {
       const same = (load.get(c.id) ?? []).filter((x) => x.weekday === s.weekday);
+      if (!same.length) return 0;
+      if (c.splitDaysTarget != null) {
+        const mine = (load.get(c.id) ?? []).filter((x) => x.weekday >= 0 && x.weekday <= 6);
+        const byDay = new Map<number, number>(); for (const x of mine) byDay.set(x.weekday, (byDay.get(x.weekday) ?? 0) + 1);
+        const splits = [...byDay.values()].filter((n) => n >= 2).length;
+        return splits < c.splitDaysTarget ? 450 : -450;
+      }
       if (!c.splitPref || c.splitPref === "neutral") return 0;
-      if (same.length) return c.splitPref === "split" ? 250 : -250;
-      return 0;
+      return c.splitPref === "split" ? 250 : -250;
     };
     // Equità nel segmento: chi ha lo stesso monte ore fa lo stesso numero di turni, festivi (dom) e prefestivi (sab, ven sera) ripartiti.
     const inDept = (c: ACand) => (load.get(c.id) ?? []).filter((x) => x.weekday >= 0 && x.weekday <= 6 && (s.dept == null || x.dept === s.dept));
@@ -217,7 +226,7 @@ export function autoAssign(shifts: AShift[], cands: ACand[], rules: ScheduleRule
       const minN = Math.min(...pr.map(n)), minK = Math.min(...pr.map(nk));
       return (n(c) - minN) * 90 + (k !== "fer" ? (nk(c) - minK) * 70 : 0);
     };
-    const score = (c: ACand) => splitScore(c) - fair(c) +
+    const score = (c: ACand) => splitScore(c) - fair(c) + pctGap(c) * 700 +
       // contratti a ore prima, a chiamata/collaboratori come riempitivi (ma la mansione chiave principale resta prioritaria)
       (c.flexible ? -350 : 0) -
       // livellamento: penalità crescente oltre la soglia, e lieve preferenza per chi ha meno presenze

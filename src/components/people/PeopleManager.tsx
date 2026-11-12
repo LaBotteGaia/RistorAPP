@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { StepCard } from "@/components/wizard/StepCard";
 import { cn } from "@/lib/utils";
 
-type Emp = { id: string; full_name: string; active: boolean; contract_profile_id: string | null; min_shifts_week: number | null; max_shifts_week: number | null; max_shifts_by_window: Record<string, number>; split_pref: string; hour_margin_min: number | null };
+type Emp = { id: string; full_name: string; active: boolean; contract_profile_id: string | null; min_shifts_week: number | null; max_shifts_week: number | null; max_shifts_by_window: Record<string, number>; split_pref: string; split_days_target: number | null; hour_margin_min: number | null };
 type Loc = { id: string; name: string };
 type Role = { id: string; name: string; location_id: string; departments: { name: string } | null };
 type CP = { id: string; name: string; code: string; max_weekly_minutes: number | null };
@@ -34,7 +34,7 @@ export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: stri
     queryKey: key,
     queryFn: async () => {
       const [emps, locs, roles, cps, el, er, led, ct, prefs, wins] = await Promise.all([
-        must(supabase.from("employees").select("id,full_name,active,contract_profile_id,min_shifts_week,max_shifts_week,max_shifts_by_window,split_pref,hour_margin_min").eq("tenant_id", tenantId).order("full_name")),
+        must(supabase.from("employees").select("id,full_name,active,contract_profile_id,min_shifts_week,max_shifts_week,max_shifts_by_window,split_pref,split_days_target,hour_margin_min").eq("tenant_id", tenantId).order("full_name")),
         must(supabase.from("locations").select("id,name").eq("tenant_id", tenantId).order("created_at")),
         must(supabase.from("roles").select("id,name,location_id,departments(name)").eq("tenant_id", tenantId).is("archived_at", null).order("sort_order").order("name")),
         must(supabase.from("contract_profiles").select("id,name,code,max_weekly_minutes").eq("tenant_id", tenantId).order("name")),
@@ -138,6 +138,13 @@ export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: stri
                     className={cn("min-h-10 rounded-md border px-2 text-xs", (e.split_pref ?? "neutral") === v ? "border-primary bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-muted")}>{l}</button>
                 ))}
               </div>
+              <label className="mt-3 flex items-center gap-2 text-sm">Giorni di spezzato desiderati a settimana
+                <select aria-label="Giorni di spezzato" className="h-8 rounded-md border bg-background px-2 text-sm" value={e.split_days_target ?? ""}
+                  onChange={(ev) => { const v = ev.target.value === "" ? null : Number(ev.target.value); run(() => must(supabase.from("employees").update({ split_days_target: v }).eq("id", e.id))); }}>
+                  <option value="">Automatico</option>
+                  {[0, 1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
+                </select></label>
+              <p className="mt-1 text-xs text-muted-foreground">Es. 0 = solo turni singoli su più giorni; 3 = giornate piene e più giorni liberi. Per scegliere mattine e sere usa i turni massimi per fascia qui sopra. Se impostato, prevale sulla preferenza qui sopra.</p>
             </div>
             <PrefGrid prefs={d.prefs.filter((p) => p.employee_id === e.id)} wins={d.wins}
               onSet={(weekday, window_code, pref) => run(() => pref

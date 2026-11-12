@@ -145,7 +145,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
       const ct = cts.find((c) => c.employee_id === e.id);
       const lim = ct?.bypass_hour_limits ? null : ct?.weekly_contract_minutes ?? cps.find((c) => c.id === e.contract_profile_id)?.max_weekly_minutes ?? null;
       const flex = !!ct && FLEXIBLE_KINDS.has(ct.kind);
-      return { id: e.id, weeklyLimitMin: plannableMinutes(lim, flex, e.hour_margin_min, withDefaults(locRow.schedule_rules)), flexible: flex, maxShifts: e.max_shifts_week, minShifts: e.min_shifts_week, splitPref: (e.split_pref ?? "neutral") as "neutral" | "single" | "split", maxShiftsByWindow: (e.max_shifts_by_window ?? {}) as Record<string, number>,
+      return { id: e.id, weeklyLimitMin: plannableMinutes(lim, flex, e.hour_margin_min, withDefaults(locRow.schedule_rules)), flexible: flex, maxShifts: e.max_shifts_week, minShifts: e.min_shifts_week, splitDaysTarget: (e as { split_days_target?: number | null }).split_days_target ?? null, splitPref: (e.split_pref ?? "neutral") as "neutral" | "single" | "split", maxShiftsByWindow: (e.max_shifts_by_window ?? {}) as Record<string, number>,
         roles: er.filter((x) => x.employee_id === e.id).map((x) => ({ role_id: x.role_id, primary: x.is_primary, level: (x.is_primary ? 1 : (x as { level?: number }).level ?? 2) as 1 | 2 | 3 })),
         prefs: prefs.filter((x) => x.employee_id === e.id).map((x) => ({ weekday: x.weekday, window_code: x.window_code, pref: x.pref as "never" | "always" | "avoid" })),
         // ferie approvate + turni già assegnati in altri locali: mai due posti nello stesso momento
