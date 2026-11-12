@@ -287,3 +287,17 @@ t2("tirocinanti e stagisti hanno ore depositate come i contratti fissi", () => {
   e2(FK.has("stagista")).toBe(false);
   e2(FK.has("chiamata")).toBe(true);
 });
+describe("riposo flessibile", () => {
+  it("chi chiude alle 23 può aprire alle 9 del giorno dopo se il riposo basta (9h)", () => {
+    const rules = { ...DEFAULT_RULES, minRestHours: 9, minDaysOff: 0 };
+    const r = autoAssign([sh("c", 0, "cena", 17, 23), sh("o", 1, "pranzo", 9, 15), sh("l", 1, "pranzo", 11, 15, "altro")], [cand("a")], rules);
+    expect([r.get("c"), r.get("o")]).toEqual(["a", "a"]);
+  });
+  it("tollera 30 minuti di riposo in meno, non di più", () => {
+    const rules = { ...DEFAULT_RULES, minRestHours: 10, minDaysOff: 0, noCloseOpen: false };
+    const ok = autoAssign([sh("c", 0, "cena", 17, 23.5), sh("o", 1, "pranzo", 9, 15)], [cand("a")], rules);
+    expect(ok.get("o")).toBe("a");
+    const no = autoAssign([sh("c", 0, "cena", 17, 23.5), sh("o", 1, "pranzo", 8.5, 15)], [cand("a")], rules);
+    expect(no.get("o")).toBeUndefined();
+  });
+});
