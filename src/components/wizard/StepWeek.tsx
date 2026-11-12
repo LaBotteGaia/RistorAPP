@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Copy, Plus, X } from "lucide-react";
+import { Check, Copy, Pencil, Plus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { latestVersionId, must } from "@/lib/db";
 import { PRESET_WINDOWS, WEEKDAYS, slugify } from "@/lib/presets";
@@ -151,13 +151,9 @@ function DayRow({ ctx, dept, weekday, name, roles, slots, prevSlots, prevName, o
               <div key={w.id ?? "none"} className="rounded-md border border-dashed p-3">
                 <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-primary">{w.label}</p>
                 {list.map((x) => (
-                  <div key={x.id} className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="font-medium text-foreground">{x.start_time.slice(0, 5)}{x.end_time ? `–${x.end_time.slice(0, 5)}` : ""}</span>
-                    <span className="text-muted-foreground">· {x.headcount} {x.headcount === 1 ? "persona" : "persone"}</span>
-                    {x.role_id && <span className="rounded-full bg-accent px-2 py-0.5 text-xs text-accent-foreground">{roles.find((r) => r.id === x.role_id)?.name}</span>}
-                    <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`Rimuovi ingresso ${x.start_time.slice(0, 5)}`}
-                      onClick={() => run(() => must(supabase.from("department_day_slots").delete().eq("id", x.id)))}><X className="h-3.5 w-3.5" /></Button>
-                  </div>
+                  <SlotRow key={x.id} x={x} roles={roles} wins={wins} label={`${dept.name} ${name}`}
+                    onSave={(v) => run(() => must(supabase.from("department_day_slots").update(v).eq("id", x.id)))}
+                    onDelete={() => run(() => must(supabase.from("department_day_slots").delete().eq("id", x.id)))} />
                 ))}
                 {list.length === 0 && <p className="text-sm text-muted-foreground">Nessun ingresso.</p>}
               </div>
@@ -172,14 +168,29 @@ function DayRow({ ctx, dept, weekday, name, roles, slots, prevSlots, prevName, o
   );
 }
 
+function SlotRow({ x, roles, wins, label, onSave, onDelete }: { x: Slot; roles: Role[]; wins: Win[]; label: string; onSave: (v: NewSlotValue) => void; onDelete: () => void }) {
+  const [edit, setEdit] = useState(false);
+  if (edit) return <NewSlot label={label} roles={roles} wins={wins} initial={x} submitLabel="Salva"
+    onCancel={() => setEdit(false)} onAdd={(v) => { onSave(v); setEdit(false); }} />;
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="font-medium text-foreground">{x.start_time.slice(0, 5)}{x.end_time ? `–${x.end_time.slice(0, 5)}` : ""}</span>
+      <span className="text-muted-foreground">· {x.headcount} {x.headcount === 1 ? "persona" : "persone"}</span>
+      {x.role_id && <span className="rounded-full bg-accent px-2 py-0.5 text-xs text-accent-foreground">{roles.find((r) => r.id === x.role_id)?.name}</span>}
+      <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`Modifica ingresso ${x.start_time.slice(0, 5)}`} onClick={() => setEdit(true)}><Pencil className="h-3.5 w-3.5" /></Button>
+      <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`Rimuovi ingresso ${x.start_time.slice(0, 5)}`} onClick={onDelete}><X className="h-3.5 w-3.5" /></Button>
+    </div>
+  );
+}
+
 type NewSlotValue = { start_time: string; end_time: string | null; headcount: number; role_id: string | null; service_window_id: string | null };
 
-function NewSlot({ label, roles, wins, onAdd }: { label: string; roles: Role[]; wins: Win[]; onAdd: (v: NewSlotValue) => void }) {
-  const [w, setW] = useState(wins[0]?.id ?? "");
-  const [t, setT] = useState("12:00");
-  const [end, setEnd] = useState("");
-  const [n, setN] = useState(1);
-  const [r, setR] = useState("");
+function NewSlot({ label, roles, wins, onAdd, initial, submitLabel, onCancel }: { label: string; roles: Role[]; wins: Win[]; onAdd: (v: NewSlotValue) => void; initial?: Slot; submitLabel?: string; onCancel?: () => void }) {
+  const [w, setW] = useState(initial ? initial.service_window_id ?? "" : wins[0]?.id ?? "");
+  const [t, setT] = useState(initial?.start_time.slice(0, 5) ?? "12:00");
+  const [end, setEnd] = useState(initial?.end_time?.slice(0, 5) ?? "");
+  const [n, setN] = useState(initial?.headcount ?? 1);
+  const [r, setR] = useState(initial?.role_id ?? "");
   const sel = "h-8 rounded-md border bg-background px-2 text-sm text-foreground";
   return (
     <form className="flex flex-wrap items-center gap-2 pt-1" onSubmit={(e) => { e.preventDefault();
@@ -198,7 +209,9 @@ function NewSlot({ label, roles, wins, onAdd }: { label: string; roles: Role[]; 
         <option value="">Qualsiasi mansione</option>
         {roles.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
       </select>
-      <Button type="submit" size="sm" variant="secondary"><Plus className="mr-1 h-4 w-4" />Ingresso</Button>
+      {submitLabel
+        ? <><Button type="submit" size="sm"><Check className="mr-1 h-4 w-4" />{submitLabel}</Button><Button type="button" size="sm" variant="ghost" onClick={onCancel}>Annulla</Button></>
+        : <Button type="submit" size="sm" variant="secondary"><Plus className="mr-1 h-4 w-4" />Ingresso</Button>}
     </form>
   );
 }
