@@ -1,0 +1,1 @@
+ALTER TABLE public.employees ADD COLUMN split_days_target smallint CHECK (split_days_target IS NULL OR split_days_target BETWEEN 0 AND 7);

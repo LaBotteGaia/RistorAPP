@@ -133,7 +133,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
       must(supabase.from("employee_roles").select("employee_id,role_id,is_primary,level").eq("tenant_id", tenant.id)),
       must(supabase.from("employee_service_prefs").select("employee_id,weekday,window_code,pref").eq("tenant_id", tenant.id)),
       must(supabase.from("employment_contracts").select("employee_id,kind,weekly_contract_minutes,bypass_hour_limits").eq("tenant_id", tenant.id)),
-      must(supabase.from("employees").select("id,contract_profile_id,min_shifts_week,max_shifts_week,max_shifts_by_window,split_pref,hour_margin_min").eq("tenant_id", tenant.id).eq("active", true)),
+      must(supabase.from("employees").select("id,contract_profile_id,min_shifts_week,max_shifts_week,max_shifts_by_window,split_pref,split_days_target,hour_margin_min").eq("tenant_id", tenant.id).eq("active", true)),
       must(supabase.from("contract_profiles").select("id,max_weekly_minutes").eq("tenant_id", tenant.id)),
       must(supabase.from("leave_requests").select("employee_id,starts_at,ends_at").eq("tenant_id", tenant.id).eq("status", "agreed").lt("starts_at", to).gt("ends_at", from)),
       must(supabase.from("employee_locations").select("employee_id").eq("location_id", loc!.id)),
@@ -145,7 +145,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
       const ct = cts.find((c) => c.employee_id === e.id);
       const lim = ct?.bypass_hour_limits ? null : ct?.weekly_contract_minutes ?? cps.find((c) => c.id === e.contract_profile_id)?.max_weekly_minutes ?? null;
       const flex = !!ct && FLEXIBLE_KINDS.has(ct.kind);
-      return { id: e.id, weeklyLimitMin: plannableMinutes(lim, flex, e.hour_margin_min, withDefaults(locRow.schedule_rules)), flexible: flex, maxShifts: e.max_shifts_week, minShifts: e.min_shifts_week, splitPref: (e.split_pref ?? "neutral") as "neutral" | "single" | "split", maxShiftsByWindow: (e.max_shifts_by_window ?? {}) as Record<string, number>,
+      return { id: e.id, weeklyLimitMin: plannableMinutes(lim, flex, e.hour_margin_min, withDefaults(locRow.schedule_rules)), flexible: flex, maxShifts: e.max_shifts_week, minShifts: e.min_shifts_week, splitDaysTarget: (e as { split_days_target?: number | null }).split_days_target ?? null, splitPref: (e.split_pref ?? "neutral") as "neutral" | "single" | "split", maxShiftsByWindow: (e.max_shifts_by_window ?? {}) as Record<string, number>,
         roles: er.filter((x) => x.employee_id === e.id).map((x) => ({ role_id: x.role_id, primary: x.is_primary, level: (x.is_primary ? 1 : (x as { level?: number }).level ?? 2) as 1 | 2 | 3 })),
         prefs: prefs.filter((x) => x.employee_id === e.id).map((x) => ({ weekday: x.weekday, window_code: x.window_code, pref: x.pref as "never" | "always" | "avoid" })),
         // ferie approvate + turni già assegnati in altri locali: mai due posti nello stesso momento

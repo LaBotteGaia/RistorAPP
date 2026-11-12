@@ -246,3 +246,24 @@ describe("margine ore libere", () => {
     expect(plannableMinutes(1200, true, null, { ...DEFAULT_RULES, marginHours: 3 })).toBe(1200);
   });
 });
+
+describe("bilanciamento per % di contratto e giorni di spezzato", () => {
+  const R = { ...DEFAULT_RULES, minRestHours: 0, noCloseOpen: false, minDaysOff: 0, maxDaysInRow: 0, weekendOff: false, fairWeekends: false, rotate: false };
+  it("chi è più indietro in % di contratto prende il turno, anche oltre il 5° turno", () => {
+    const pre = [0, 1, 2, 3, 4].map((d) => ({ ...sh(`a${d}`, d, "pranzo", 11, 16), employee_id: "a" }));
+    const r = autoAssign([...pre, sh("x", 5, "pranzo", 11, 16)], [cand("a", { weeklyLimitMin: 40 * 60 }), cand("b", { weeklyLimitMin: 40 * 60, flexible: true })], R);
+    expect(r.get("x")).toBe("a");
+  });
+  it("con 0 giorni di spezzato desiderati non fa pranzo e cena lo stesso giorno", () => {
+    const shifts = [sh("p0", 0, "pranzo", 11, 15), sh("c0", 0, "cena", 19, 23), sh("p1", 1, "pranzo", 11, 15), sh("c1", 1, "cena", 19, 23)];
+    const r = autoAssign(shifts, [cand("a", { splitDaysTarget: 0, weeklyLimitMin: 2400 }), cand("b", { splitDaysTarget: 0, weeklyLimitMin: 2400 })], R);
+    expect(r.get("p0")).not.toBe(r.get("c0"));
+    expect(r.get("p1")).not.toBe(r.get("c1"));
+  });
+  it("chi vuole 2 giorni di spezzato li ottiene", () => {
+    const shifts = [0, 1].flatMap((d) => [sh(`p${d}`, d, "pranzo", 11, 15), sh(`c${d}`, d, "cena", 19, 23)]);
+    const r = autoAssign(shifts, [cand("a", { splitDaysTarget: 2, weeklyLimitMin: 2400 }), cand("b", { splitDaysTarget: 0, weeklyLimitMin: 2400 })], R);
+    expect(r.get("p0")).toBe(r.get("c0"));
+    expect(r.get("p1")).toBe(r.get("c1"));
+  });
+});
