@@ -31,7 +31,12 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { if (user) landingPath().then((to) => navigate({ to, replace: true })); }, [user, navigate]);
+  useEffect(() => {
+    if (!user) return;
+    const inv = sessionStorage.getItem("invite_token");
+    if (inv) { navigate({ to: "/invito", search: { token: inv }, replace: true }); return; }
+    landingPath().then((to) => navigate({ to, replace: true }));
+  }, [user, navigate]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
