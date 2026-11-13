@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { ShareBar } from "@/components/report/ShareBar";
 import { toast } from "sonner";
 import { CalendarRange, ChevronLeft, ChevronRight, Lock, Pencil, Plus, RefreshCw, Sparkles, Trash2, Wand2, FileText } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -259,6 +260,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
               <h2 className="font-display text-2xl text-foreground">{g.name}</h2>
               <span className={cn("rounded-full px-3 py-0.5 text-xs font-semibold", isConf ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>{isConf ? "Confermata" : "Bozza"}</span>
               {open > 0 && <span className="text-sm text-destructive">{open} turni senza persona</span>}
+              {isConf && shifts.length > 0 && <Button size="sm" variant="outline" className="ml-auto" onClick={() => setReport(g.id)}><FileText className="mr-2 h-3.5 w-3.5" />Report</Button>}
               {!isConf && <div className="ml-auto flex gap-2">
                 <Button size="sm" variant="outline" onClick={() => generateGroup(g.id, g.name)}><RefreshCw className="mr-2 h-3.5 w-3.5" />Genera solo {g.name}</Button>
                 {shifts.length > 0 && <Button size="sm" variant="outline" onClick={() => setReport(g.id)}><FileText className="mr-2 h-3.5 w-3.5" />Report</Button>}
@@ -296,7 +298,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
       {d && report && (() => {
         const g = groups.find((x) => x.id === report);
         return (
-          <WeekReport open over={over} name={g?.name ?? ""} confirmedWeek={confirmed(report)} wins={d.wins} emps={d.emps}
+          <WeekReport open loc={loc!.id} week={week} over={over} name={g?.name ?? ""} confirmedWeek={confirmed(report)} wins={d.wins} emps={d.emps}
             shifts={d.shifts.filter((s) => s.roles?.departments?.work_group_id === report)}
             onClose={() => setReport(null)} onConfirm={() => { confirm(report); setReport(null); }} />
         );
@@ -305,7 +307,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
   );
 }
 
-function WeekReport({ open, over, name, confirmedWeek, wins, emps, shifts, onClose, onConfirm }: { open: boolean; over: Set<string>; name: string; confirmedWeek: boolean;
+function WeekReport({ open, loc, week, over, name, confirmedWeek, wins, emps, shifts, onClose, onConfirm }: { open: boolean; loc: string; week: string; over: Set<string>; name: string; confirmedWeek: boolean;
   wins: { id: string; label: string }[]; emps: { id: string; full_name: string }[]; shifts: Shift[]; onClose: () => void; onConfirm: () => void }) {
   const winIds = [...wins.map((w) => w.id), null];
   const winLabel = (id: string | null) => wins.find((w) => w.id === id)?.label ?? "Senza fascia";
@@ -316,11 +318,30 @@ function WeekReport({ open, over, name, confirmedWeek, wins, emps, shifts, onClo
   const people = emps.map((e) => ({ e, list: shifts.filter((s) => s.employee_id === e.id).sort((a, b) => a.starts_at.localeCompare(b.starts_at)) }))
     .filter((p) => p.list.length).sort((a, b) => a.e.full_name.localeCompare(b.e.full_name));
   const free = shifts.filter((s) => !s.employee_id);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
+  const tm = (s: Shift) => (confirmedWeek ? t(s.starts_at) : `${t(s.starts_at)}–${t(s.ends_at)}`);
+  const wd = (d: string) => String(WEEKDAYS[(new Date(d + "T12:00:00").getDay() + 6) % 7] ?? "").slice(0, 3);
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
         <DialogHeader><DialogTitle className="font-display text-2xl">Report {name}</DialogTitle></DialogHeader>
         {free.length > 0 && <p className="text-sm text-destructive">{free.length} turni senza persona</p>}
+        <ShareBar title={`${name} · Turni ${fmtDay(week)} – ${fmtDay(addDays(week, 6))}${confirmedWeek ? "" : " (bozza)"}`} getNode={() => gridRef.current}
+          getText={() => people.map(({ e, list }) => `${e.full_name}: ${list.map((s) => `${wd(s.service_date)} ${tm(s)}`).join(", ")}`).join("\n")} />
+        <div className="overflow-x-auto">
+          <div ref={gridRef} className="min-w-max bg-background p-2">
+            <p className="mb-1 font-display text-lg">{name} · {fmtDay(week)} – {fmtDay(addDays(week, 6))}{confirmedWeek ? "" : " (bozza)"}</p>
+            <table className="border-collapse text-xs">
+              <thead><tr><th className="border p-1 text-left">Persona</th>{days.map((dd) => <th key={dd} className="border p-1">{wd(dd)} {dd.slice(8)}</th>)}</tr></thead>
+              <tbody>{people.map(({ e, list }) => (
+                <tr key={e.id}><td className="border p-1 font-medium whitespace-nowrap">{e.full_name}</td>
+                  {days.map((dd) => <td key={dd} className="border p-1 align-top whitespace-nowrap">{list.filter((s) => s.service_date === dd).map((s) =>
+                    <div key={s.id} className={over.has(s.id) ? "font-semibold text-destructive" : undefined}>{tm(s)}</div>)}</td>)}
+                </tr>))}</tbody>
+            </table>
+          </div>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead><tr className="border-b text-left text-xs uppercase text-muted-foreground">
@@ -344,6 +365,7 @@ function WeekReport({ open, over, name, confirmedWeek, wins, emps, shifts, onClo
           </table>
         </div>
         <div className="flex flex-wrap justify-end gap-2">
+          <Link to="/stampa" search={{ loc, week }} className="inline-flex items-center rounded-md border px-3 py-2 text-sm">Anteprima di stampa</Link>
           <Button variant="outline" onClick={onClose}><Pencil className="mr-2 h-3.5 w-3.5" />Torna a modificare</Button>
           {!confirmedWeek && <Button onClick={onConfirm}>Conferma settimana</Button>}
         </div>

@@ -8,4 +8,4 @@
 - [x] Menù ad hamburger
 - [x] Anagrafica sempre modificabile dal manager + preferenze di servizio
 - [x] Assegnazione automatica persone dal planning
-- [ ] Report: tabella turni prima della conferma, condivisione testo+immagine con scelta sezioni, stampa bianca, solo ora inizio se confermata
+- [x] Report: tabella turni prima della conferma, condivisione testo+immagine con scelta sezioni, stampa bianca, solo ora inizio se confermata
