@@ -22,7 +22,7 @@ function Index() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   useEffect(() => {
-    if (!loading && user) landingPath().then((to) => navigate({ to, replace: true }));
+    if (!loading && user) { const inv = sessionStorage.getItem("invite_token"); if (inv) { navigate({ to: "/invito", search: { token: inv }, replace: true }); return; } landingPath().then((to) => navigate({ to, replace: true })); }
   }, [loading, user, navigate]);
 
   return (

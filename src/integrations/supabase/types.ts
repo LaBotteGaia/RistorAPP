@@ -1548,6 +1548,17 @@ export type Database = {
         }
         Returns: number
       }
+      invitation_preview: {
+        Args: { p_token: string }
+        Returns: {
+          email: string
+          expired: boolean
+          has_account: boolean
+          role: Database["public"]["Enums"]["member_role"]
+          status: string
+          tenant_name: string
+        }[]
+      }
       is_group_lead: {
         Args: { p_tenant: string; p_work_group: string }
         Returns: boolean
