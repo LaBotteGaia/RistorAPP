@@ -26,8 +26,9 @@ export const Route = createFileRoute("/stampa")({
 });
 
 type S = { id: string; employee_id: string | null; service_date: string; starts_at: string; ends_at: string;
-  roles: { name: string; sort_order: number; departments: { work_group_id: string } | null } | null; service_windows: { label: string } | null };
+  roles: { name: string; sort_order: number; departments: { work_group_id: string } | null } | null; service_windows: { label: string; code: string } | null };
 const hm = (iso: string) => new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+const isEve = (code: string | null | undefined, startIso: string) => (code ? ["cena", "dopocena", "aperitivo"].includes(code) : new Date(startIso).getHours() >= 17);
 const dlabel = (d: string) => new Date(d).toLocaleDateString("it-IT", { day: "numeric", month: "short" });
 
 function Print({ tenant }: { tenant: Tenant }) {
@@ -41,7 +42,7 @@ function Print({ tenant }: { tenant: Tenant }) {
     queryFn: async () => {
       const [l, shifts, emps, wgs, weeks, leaves, changes, prim] = await Promise.all([
         must(supabase.from("locations").select("name").eq("id", loc)),
-        must(supabase.from("shifts").select("id,employee_id,service_date,starts_at,ends_at,roles(name,sort_order,departments(work_group_id)),service_windows(label)")
+        must(supabase.from("shifts").select("id,employee_id,service_date,starts_at,ends_at,roles(name,sort_order,departments(work_group_id)),service_windows(label,code)")
           .eq("location_id", loc).gte("service_date", week).lte("service_date", end).neq("status", "cancelled").order("starts_at")),
         must(supabase.from("employees").select("id,full_name").eq("tenant_id", tenant.id)),
         must(supabase.from("work_groups").select("id,name").eq("tenant_id", tenant.id).order("sort_order")),
@@ -108,13 +109,14 @@ function Print({ tenant }: { tenant: Tenant }) {
             <section key={g.id} className="print-page space-y-3 border-b pb-6 print:border-0 print:pb-0">
               <h2 className="font-display text-xl print:text-base">{d.name} · {g.name} · {dlabel(week)} – {dlabel(end)}{isConf(g.id) ? "" : " (bozza)"}</h2>
               {secT && <table className="w-full table-fixed border-collapse text-[10px] leading-tight print:text-[9px]">
-                <thead><tr><th className="w-28 border p-1 text-left">Persona</th>{days.map((dd, i) => <th key={dd} className="border p-1">{String(WEEKDAYS[i] ?? "").slice(0, 3)} {dlabel(dd)}</th>)}</tr></thead>
+                <thead><tr><th rowSpan={2} className="w-28 border p-1 text-left">Persona</th>{days.map((dd, i) => <th key={dd} colSpan={2} className="border p-1">{String(WEEKDAYS[i] ?? "").slice(0, 3)} {dlabel(dd)}</th>)}</tr>
+                <tr>{days.map((dd) => [<th key={dd + "p"} className="border px-0.5 font-normal">Pranzo</th>, <th key={dd + "c"} className="border px-0.5 font-normal">Cena</th>])}</tr></thead>
                 <tbody>{people.map((p) => (
                   <tr key={p ?? "x"}>
                     <td className="border p-1 font-medium">{name(p)}</td>
-                    {days.map((dd) => <td key={dd} className="border p-1 text-center align-top">
-                      {gs.filter((s) => s.employee_id === p && s.service_date === dd).map((s) => <div key={s.id}>{tm(s)}</div>)}
-                    </td>)}
+                    {days.flatMap((dd) => [false, true].map((ev) => <td key={dd + ev} className="border p-1 text-center align-top">
+                      {gs.filter((s) => s.employee_id === p && s.service_date === dd && isEve(s.service_windows?.code, s.starts_at) === ev).map((s) => <div key={s.id}>{tm(s)}</div>)}
+                    </td>))}
                   </tr>
                 ))}</tbody>
               </table>}
