@@ -162,6 +162,13 @@
       "when": 1794596446268,
       "tag": "0022_tenant_invitations",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1794601041924,
+      "tag": "0023_invitation_preview",
+      "breakpoints": true
     }
   ]
 }
