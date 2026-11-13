@@ -1,13 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Printer } from "lucide-react";
+import { useRef, useState } from "react";
+import { ShareBar } from "@/components/report/ShareBar";
 import { supabase } from "@/integrations/supabase/client";
 import { must } from "@/lib/db";
 import { WEEKDAYS } from "@/lib/presets";
 import { addDays } from "@/lib/week";
 import { fmtH, leaveInWeek, shiftMinutes } from "@/lib/report";
 import { AppShell } from "@/components/app/AppShell";
-import { Button } from "@/components/ui/button";
 import type { Tenant } from "@/routes/wizard";
 
 export const Route = createFileRoute("/stampa")({
@@ -33,6 +33,9 @@ const dlabel = (d: string) => new Date(d).toLocaleDateString("it-IT", { day: "nu
 function Print({ tenant }: { tenant: Tenant }) {
   const { loc, week } = Route.useSearch();
   const end = addDays(week, 6);
+  const [off, setOff] = useState<Set<string>>(new Set());
+  const [secT, setSecT] = useState(true), [secR, setSecR] = useState(true);
+  const ref = useRef<HTMLDivElement>(null);
   const q = useQuery({
     queryKey: ["stampa", loc, week], enabled: !!loc && !!week,
     queryFn: async () => {
@@ -58,7 +61,8 @@ function Print({ tenant }: { tenant: Tenant }) {
   const d = q.data;
   if (!d) return <p className="text-muted-foreground">Caricamento…</p>;
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
-  const groups = d.wgs.filter((g) => d.shifts.some((s) => s.roles?.departments?.work_group_id === g.id));
+  const allGroups = d.wgs.filter((g) => d.shifts.some((s) => s.roles?.departments?.work_group_id === g.id));
+  const groups = allGroups.filter((g) => !off.has(g.id));
   const isConf = (g: string) => d.weeks.some((w) => w.work_group_id === g && w.status === "confirmed");
   const name = (id: string | null) => (id ? d.emps.get(id) ?? "—" : "Da assegnare");
   /** Ordine per mansione principale (come nella sezione Mansioni), poi per nome; "da assegnare" in fondo. */
@@ -68,16 +72,33 @@ function Print({ tenant }: { tenant: Tenant }) {
     if (p?.roles && p.roles.departments?.work_group_id === g) return p.roles.sort_order;
     return Math.min(...gs.filter((s) => s.employee_id === id).map((s) => s.roles?.sort_order ?? 100)) + 1000;
   };
+  /** Dopo la conferma si mostra solo l'entrata: l'uscita è variabile. */
+  const tm = (s: S, g: string) => (isConf(g) ? hm(s.starts_at) : `${hm(s.starts_at)}–${hm(s.ends_at)}`);
   const byRole = (g: string, gs: S[]) => (a: string | null, b: string | null) => rank(a, g, gs) - rank(b, g, gs) || name(a).localeCompare(name(b));
 
   return (
     <div className="space-y-6 text-foreground">
-      <div className="flex flex-wrap items-center gap-3 print:hidden">
-        <p className="text-sm text-muted-foreground">Formato A4 orizzontale. Il foglio turni sta su una pagina, il report segue su pagina nuova.</p>
-        <Button className="ml-auto" onClick={() => window.print()}><Printer className="mr-2 h-4 w-4" />Stampa</Button>
+      <div className="space-y-3 rounded-xl border bg-card p-4 print:hidden">
+        <p className="text-sm text-muted-foreground">Scegli cosa stampare o condividere. Formato A4 orizzontale: il foglio turni sta su una pagina, il report segue su pagina nuova.</p>
+        <div className="flex flex-wrap gap-4 text-sm">
+          <span className="font-medium">Reparti:</span>
+          {allGroups.map((g) => <label key={g.id} className="flex items-center gap-1.5"><input type="checkbox" checked={!off.has(g.id)}
+            onChange={() => setOff((o) => { const n = new Set(o); if (n.has(g.id)) n.delete(g.id); else n.add(g.id); return n; })} />{g.name}</label>)}
+          <span className="ml-4 font-medium">Pagine:</span>
+          <label className="flex items-center gap-1.5"><input type="checkbox" checked={secT} onChange={() => setSecT(!secT)} />Tabella turni</label>
+          <label className="flex items-center gap-1.5"><input type="checkbox" checked={secR} onChange={() => setSecR(!secR)} />Report ore</label>
+        </div>
+        <ShareBar title={`${d.name} · Turni ${dlabel(week)} – ${dlabel(end)}`} getNode={() => ref.current} onPrint={() => window.print()}
+          getText={() => groups.map((g) => {
+            const gs = d.shifts.filter((s) => s.roles?.departments?.work_group_id === g.id && s.employee_id);
+            const people = [...new Set(gs.map((s) => s.employee_id))].sort(byRole(g.id, gs));
+            return `*${g.name}*${isConf(g.id) ? "" : " (bozza)"}\n` + people.map((p) => `${name(p)}: ` + gs.filter((s) => s.employee_id === p)
+              .map((s) => `${String(WEEKDAYS[(new Date(s.service_date + "T12:00:00").getDay() + 6) % 7] ?? "").slice(0, 3)} ${tm(s, g.id)}`).join(", ")).join("\n");
+          }).join("\n\n")} />
       </div>
 
-      <section>
+      <div ref={ref} className="space-y-6 bg-background p-2">
+      <section className={secT ? "" : "hidden"}>
         <h2 className="font-display text-xl">{d.name} · Turni {dlabel(week)} – {dlabel(end)}</h2>
         {groups.length === 0 && <p className="mt-2 text-muted-foreground">Nessun turno in questa settimana.</p>}
         <table className="mt-2 w-full table-fixed border-collapse text-[10px] leading-tight">
@@ -92,7 +113,7 @@ function Print({ tenant }: { tenant: Tenant }) {
                   <tr key={g.id + (p ?? "x")}>
                     <td className="border p-1 font-medium">{name(p)}</td>
                     {days.map((dd) => <td key={dd} className="border p-1 align-top">
-                      {gs.filter((s) => s.employee_id === p && s.service_date === dd).map((s) => <div key={s.id}>{hm(s.starts_at)}–{hm(s.ends_at)}</div>)}
+                      {gs.filter((s) => s.employee_id === p && s.service_date === dd).map((s) => <div key={s.id}>{tm(s, g.id)}</div>)}
                     </td>)}
                   </tr>
                 )),
@@ -102,7 +123,7 @@ function Print({ tenant }: { tenant: Tenant }) {
         </table>
       </section>
 
-      <section className="print-break space-y-4">
+      <section className={secR ? (secT ? "print-break space-y-4" : "space-y-4") : "hidden"}>
         <h2 className="font-display text-xl">Report settimanale · {d.name} · {dlabel(week)} – {dlabel(end)}</h2>
         {groups.map((g) => {
           const gs = d.shifts.filter((s) => s.roles?.departments?.work_group_id === g.id && s.employee_id);
@@ -120,7 +141,7 @@ function Print({ tenant }: { tenant: Tenant }) {
                   return (
                     <tr key={p}>
                       <td className="border p-1 font-medium">{name(p)}</td>
-                      <td className="border p-1">{mine.map((s) => `${dlabel(s.service_date)} ${hm(s.starts_at)}–${hm(s.ends_at)}`).join(" · ")}</td>
+                      <td className="border p-1">{mine.map((s) => `${dlabel(s.service_date)} ${tm(s, g.id)}`).join(" · ")}</td>
                       <td className="border p-1 text-center">{fmtH(min)}</td>
                       <td className="border p-1 text-center">{lv(["ferie"]) || "—"}</td>
                       <td className="border p-1 text-center">{lv(["permesso", "rol", "ex_festivita"]) || "—"}</td>
@@ -134,6 +155,7 @@ function Print({ tenant }: { tenant: Tenant }) {
         })}
         <p className="text-[10px] text-muted-foreground">Ore ipotetiche calcolate sui turni pianificati. Ferie e permessi approvati, ripartiti sui giorni della settimana.</p>
       </section>
+      </div>
     </div>
   );
 }
