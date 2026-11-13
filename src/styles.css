@@ -163,5 +163,13 @@
   body table, body th, body td { border-color: #888 !important; }
   .print-break { break-before: page; }
   .print-skip { display: none !important; }
-  .print-break { break-before: page; }
+  body.print-report * { visibility: hidden !important; }
+  body.print-report .report-print, body.print-report .report-print * { visibility: visible !important; }
+  body.print-report .report-print { position: absolute; left: 0; top: 0; width: 100%; font-size: 9px; zoom: 0.85; }
+  body.print-report .report-print table { width: 100%; }
+  body.print-report .report-print td, body.print-report .report-print th { padding: 1px 3px !important; }
+  body.print-report [role="dialog"] { position: static !important; transform: none !important; max-height: none !important; overflow: visible !important; border: 0 !important; }
+  body.print-report .overflow-x-auto, body.print-report .overflow-y-auto { overflow: visible !important; }
+  .print-page { break-after: page; break-inside: avoid; }
+  .print-page:last-child { break-after: auto; }
 }

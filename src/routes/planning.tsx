@@ -356,15 +356,22 @@ function WeekReport({ open, loc, week, over, name, confirmedWeek, wins, emps, sh
   const free = shifts.filter((s) => !s.employee_id);
   const gridRef = useRef<HTMLDivElement>(null);
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
-  const tm = (s: Shift) => (confirmedWeek ? t(s.starts_at) : `${t(s.starts_at)}–${t(s.ends_at)}`);
+  const [printing, setPrinting] = useState(false);
+  const tm = (s: Shift) => (confirmedWeek || printing ? t(s.starts_at) : `${t(s.starts_at)}–${t(s.ends_at)}`);
+  const doPrint = () => {
+    setPrinting(true);
+    document.body.classList.add("print-report");
+    setTimeout(() => { window.print(); document.body.classList.remove("print-report"); setPrinting(false); }, 50);
+  };
   const wd = (d: string) => String(WEEKDAYS[(new Date(d + "T12:00:00").getDay() + 6) % 7] ?? "").slice(0, 3);
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
         <DialogHeader><DialogTitle className="font-display text-2xl">Report {name}</DialogTitle></DialogHeader>
         {free.length > 0 && <p className="text-sm text-destructive">{free.length} turni senza persona</p>}
-        <ShareBar title={`${name} · Turni ${fmtDay(week)} – ${fmtDay(addDays(week, 6))}${confirmedWeek ? "" : " (bozza)"}`} getNode={() => gridRef.current}
+        <ShareBar title={`${name} · Turni ${fmtDay(week)} – ${fmtDay(addDays(week, 6))}${confirmedWeek ? "" : " (bozza)"}`} getNode={() => gridRef.current} onPrint={doPrint}
           getText={() => people.map(({ e, list }) => `${e.full_name}: ${list.map((s) => `${wd(s.service_date)} ${tm(s)}`).join(", ")}`).join("\n")} />
+        <div className="report-print space-y-3">
         <div className="overflow-x-auto">
           <div ref={gridRef} className="min-w-max bg-background p-2">
             <p className="mb-1 font-display text-lg">{name} · {fmtDay(week)} – {fmtDay(addDays(week, 6))}{confirmedWeek ? "" : " (bozza)"}</p>
@@ -390,7 +397,7 @@ function WeekReport({ open, loc, week, over, name, confirmedWeek, wins, emps, sh
                 <tr key={e.id} className="border-b align-top">
                   <td className="py-2 pr-3"><p className="font-medium">{e.full_name}</p>
                     {list.some((s) => over.has(s.id)) && <p className="text-xs font-semibold text-destructive">⚠ Oltre il limite di sere</p>}
-                    <p className="text-xs text-muted-foreground">{list.map((s, i) => <span key={s.id} className={over.has(s.id) ? "font-semibold text-destructive" : undefined}>{i ? " · " : ""}{`${WEEKDAYS[(new Date(s.service_date + "T12:00:00").getDay() + 6) % 7]?.slice(0, 3)} ${winLabel(s.service_window_id ?? null)} ${t(s.starts_at)}–${t(s.ends_at)}`}{over.has(s.id) ? " ⚠" : ""}</span>)}</p></td>
+                    <p className="text-xs text-muted-foreground">{list.map((s, i) => <span key={s.id} className={over.has(s.id) ? "font-semibold text-destructive" : undefined}>{i ? " · " : ""}{`${WEEKDAYS[(new Date(s.service_date + "T12:00:00").getDay() + 6) % 7]?.slice(0, 3)} ${winLabel(s.service_window_id ?? null)} ${tm(s)}`}{over.has(s.id) ? " ⚠" : ""}</span>)}</p></td>
                   {usedWins.map((id) => <td key={id ?? "none"} className="px-2 text-center">{list.filter((s) => (s.service_window_id ?? null) === id).length || "—"}</td>)}
                   <td className="px-2 text-center font-semibold">{list.length}</td>
                   <td className="px-2 text-right font-semibold">{hrs(list.reduce((a, s) => a + mins(s), 0))}</td>
@@ -400,7 +407,8 @@ function WeekReport({ open, loc, week, over, name, confirmedWeek, wins, emps, sh
             </tbody>
           </table>
         </div>
-        <div className="flex flex-wrap justify-end gap-2">
+        </div>
+        <div className="flex flex-wrap justify-end gap-2 print:hidden">
           <Link to="/stampa" search={{ loc, week }} className="inline-flex items-center rounded-md border px-3 py-2 text-sm">Anteprima di stampa</Link>
           <Button variant="outline" onClick={onClose}><Pencil className="mr-2 h-3.5 w-3.5" />Torna a modificare</Button>
           {!confirmedWeek && <Button onClick={onConfirm}>Conferma settimana</Button>}
