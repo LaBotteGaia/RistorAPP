@@ -376,11 +376,12 @@ function WeekReport({ open, loc, week, over, name, confirmedWeek, wins, emps, sh
           <div ref={gridRef} className="min-w-max bg-background p-2">
             <p className="mb-1 font-display text-lg">{name} · {fmtDay(week)} – {fmtDay(addDays(week, 6))}{confirmedWeek ? "" : " (bozza)"}</p>
             <table className="border-collapse text-xs">
-              <thead><tr><th className="border p-1 text-left">Persona</th>{days.map((dd) => <th key={dd} className="border p-1">{wd(dd)} {dd.slice(8)}</th>)}</tr></thead>
+              <thead><tr><th rowSpan={2} className="border p-1 text-left">Persona</th>{days.map((dd) => <th key={dd} colSpan={2} className="border p-1">{wd(dd)} {dd.slice(8)}</th>)}</tr>
+                <tr>{days.map((dd) => [<th key={dd + "p"} className="border px-1 text-[10px] font-normal">Pranzo</th>, <th key={dd + "c"} className="border px-1 text-[10px] font-normal">Cena</th>])}</tr></thead>
               <tbody>{people.map(({ e, list }) => (
                 <tr key={e.id}><td className="border p-1 font-medium whitespace-nowrap">{e.full_name}</td>
-                  {days.map((dd) => <td key={dd} className="border p-1 align-top whitespace-nowrap">{list.filter((s) => s.service_date === dd).map((s) =>
-                    <div key={s.id} className={over.has(s.id) ? "font-semibold text-destructive" : undefined}>{tm(s)}</div>)}</td>)}
+                  {days.flatMap((dd) => [false, true].map((ev) => <td key={dd + ev} className="border p-1 text-center align-top whitespace-nowrap">{list.filter((s) => s.service_date === dd && isEve(s.service_windows?.code, s.starts_at) === ev).map((s) =>
+                    <div key={s.id} className={over.has(s.id) ? "font-semibold text-destructive" : undefined}>{tm(s)}</div>)}</td>))}
                 </tr>))}</tbody>
             </table>
           </div>
@@ -416,6 +417,12 @@ function WeekReport({ open, loc, week, over, name, confirmedWeek, wins, emps, sh
       </DialogContent>
     </Dialog>
   );
+}
+
+/** Pranzo o cena: dalla fascia, altrimenti dall'ora di entrata (dalle 17 è cena). */
+function isEve(code: string | null | undefined, startIso: string) {
+  if (code) return ["cena", "dopocena", "aperitivo"].includes(code);
+  return new Date(startIso).getHours() >= 17;
 }
 
 function fmtDay(iso: string) { return new Date(iso + "T12:00:00").toLocaleDateString("it-IT", { day: "numeric", month: "short" }); }
