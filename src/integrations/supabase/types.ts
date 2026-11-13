@@ -1285,6 +1285,69 @@ export type Database = {
           },
         ]
       }
+      tenant_invitations: {
+        Row: {
+          accepted_at: string | null
+          accepted_by: string | null
+          created_at: string
+          email: string
+          employee_id: string | null
+          expires_at: string
+          id: string
+          invited_by: string | null
+          role: Database["public"]["Enums"]["member_role"]
+          status: string
+          tenant_id: string
+          token: string
+          work_group_ids: string[]
+        }
+        Insert: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          email: string
+          employee_id?: string | null
+          expires_at?: string
+          id?: string
+          invited_by?: string | null
+          role?: Database["public"]["Enums"]["member_role"]
+          status?: string
+          tenant_id: string
+          token?: string
+          work_group_ids?: string[]
+        }
+        Update: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          email?: string
+          employee_id?: string | null
+          expires_at?: string
+          id?: string
+          invited_by?: string | null
+          role?: Database["public"]["Enums"]["member_role"]
+          status?: string
+          tenant_id?: string
+          token?: string
+          work_group_ids?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tenant_invitations_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tenant_invitations_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tenant_members: {
         Row: {
           role: Database["public"]["Enums"]["member_role"]
@@ -1444,6 +1507,7 @@ export type Database = {
         }
         Returns: number
       }
+      accept_invitation: { Args: { p_token: string }; Returns: string }
       apply_shift_change: {
         Args: {
           p_action: string
@@ -1542,6 +1606,15 @@ export type Database = {
           changed_by: string
           id: number
           shift_id: string
+        }[]
+      }
+      tenant_access_list: {
+        Args: { p_tenant: string }
+        Returns: {
+          email: string
+          employee_name: string
+          role: Database["public"]["Enums"]["member_role"]
+          user_id: string
         }[]
       }
     }
