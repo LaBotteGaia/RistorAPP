@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { ShareBar } from "@/components/report/ShareBar";
 import { toast } from "sonner";
-import { CalendarRange, ChevronLeft, ChevronRight, Lock, Pencil, Plus, RefreshCw, Sparkles, Trash2, Wand2, FileText } from "lucide-react";
+import { CalendarRange, ChevronLeft, ChevronRight, Lock, Pencil, Plus, RefreshCw, Sparkles, Trash2, Wand2, FileText, Unlock, UserMinus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { must } from "@/lib/db";
 import { WEEKDAYS, vacationYear } from "@/lib/presets";
@@ -174,6 +174,38 @@ function Planning({ tenant }: { tenant: Tenant }) {
     if (ids.length) await must(supabase.from("shifts").update({ status: "published" }).in("id", ids));
     await must(supabase.from("schedule_weeks").upsert({ tenant_id: tenant.id, work_group_id: wg, week_start: week, status: "confirmed", confirmed_at: new Date().toISOString() }, { onConflict: "tenant_id,work_group_id,week_start" }));
   }, "Settimana confermata");
+  const unlock = (wg: string, name: string) => run(async () => {
+    if (!window.confirm(`Sbloccare la settimana di ${name}? Tornerà in bozza: potrai modificarla liberamente o rigenerarla.`)) throw new Error("Operazione annullata");
+    await must(supabase.from("schedule_weeks").update({ status: "draft", confirmed_at: null, confirmed_by: null }).eq("tenant_id", tenant.id).eq("work_group_id", wg).eq("week_start", week));
+    const ids = d!.shifts.filter((s) => s.roles?.departments?.work_group_id === wg).map((s) => s.id);
+    if (ids.length) await must(supabase.from("shifts").update({ status: "draft" }).in("id", ids));
+  }, "Settimana sbloccata: ora è in bozza");
+  const [absence, setAbsence] = useState<Shift | null>(null);
+  const markAbsence = (s: Shift, f: AbsenceForm) => run(async () => {
+    const wg = s.roles?.departments?.work_group_id;
+    const cents = Math.round(f.hours * 100);
+    const debit = f.kind !== "malattia";
+    if (debit && cents <= 0) throw new Error("Indica le ore da scalare");
+    const who = d!.emps.find((e) => e.id === s.employee_id)?.full_name ?? "";
+    const label = `${f.kind === "ferie" ? "Ferie" : f.kind === "permesso" ? "Permesso" : "Malattia"} turno ${s.service_date} ${hhmm(s.starts_at)}${f.note ? ` · ${f.note}` : ""}`;
+    const action = f.free ? "update" : "delete";
+    const patch = f.free ? { employee_id: null } : {};
+    if (confirmed(wg)) {
+      const { error } = await supabase.rpc("apply_shift_change", {
+        p_tenant: tenant.id, p_action: action, p_shift_id: s.id, p_patch: patch as never, p_reason: f.kind, p_note: label,
+        p_vacation_year: vacationYear(tenant.vacation_year_start_month),
+        ...(debit ? { p_employee_id: s.employee_id!, p_debit_centihours: cents } : {}),
+      });
+      if (error) throw new Error(error.message);
+    } else {
+      if (debit) await must(supabase.from("leave_ledger").insert({ tenant_id: tenant.id, employee_id: s.employee_id!, leave_kind: f.kind as "ferie" | "permesso",
+        vacation_year: vacationYear(tenant.vacation_year_start_month), kind: "usage", amount_centihours: -cents, note: label }));
+      if (f.free) await must(supabase.from("shifts").update({ employee_id: null }).eq("id", s.id));
+      else await must(supabase.from("shifts").delete().eq("id", s.id));
+    }
+    setAbsence(null);
+    toast.success(`${who}: ${f.kind} registrato${f.free ? ", turno libero per un sostituto" : ""}`);
+  });
   const change = (s: Shift, action: "update" | "delete", patch: { employee_id?: string | null; starts_at?: string; ends_at?: string } = {}) => run(async () => {
     const wg = s.roles?.departments?.work_group_id;
     if (!confirmed(wg)) {
@@ -260,7 +292,10 @@ function Planning({ tenant }: { tenant: Tenant }) {
               <h2 className="font-display text-2xl text-foreground">{g.name}</h2>
               <span className={cn("rounded-full px-3 py-0.5 text-xs font-semibold", isConf ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>{isConf ? "Confermata" : "Bozza"}</span>
               {open > 0 && <span className="text-sm text-destructive">{open} turni senza persona</span>}
-              {isConf && shifts.length > 0 && <Button size="sm" variant="outline" className="ml-auto" onClick={() => setReport(g.id)}><FileText className="mr-2 h-3.5 w-3.5" />Report</Button>}
+              {isConf && <div className="ml-auto flex gap-2">
+                {shifts.length > 0 && <Button size="sm" variant="outline" onClick={() => setReport(g.id)}><FileText className="mr-2 h-3.5 w-3.5" />Report</Button>}
+                <Button size="sm" variant="outline" onClick={() => unlock(g.id, g.name)}><Unlock className="mr-2 h-3.5 w-3.5" />Sblocca settimana</Button>
+              </div>}
               {!isConf && <div className="ml-auto flex gap-2">
                 <Button size="sm" variant="outline" onClick={() => generateGroup(g.id, g.name)}><RefreshCw className="mr-2 h-3.5 w-3.5" />Genera solo {g.name}</Button>
                 {shifts.length > 0 && <Button size="sm" variant="outline" onClick={() => setReport(g.id)}><FileText className="mr-2 h-3.5 w-3.5" />Report</Button>}
@@ -283,7 +318,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
                         return (
                           <div key={s.id}>{newWin && <p className={`text-[11px] font-semibold uppercase tracking-wide text-primary ${idx ? "mt-3 border-t border-border pt-2" : ""}`}>{s.service_windows?.label ?? "Senza fascia"}</p>}
                           <ShiftCard s={s} over={over.has(s.id)} day={name} eligible={eligible} onAssign={(eid) => change(s, "update", { employee_id: eid })}
-                            onTimes={(a, b) => setTimes(s, a, b)} onDelete={() => change(s, "delete")} /></div>
+                            onTimes={(a, b) => setTimes(s, a, b)} onDelete={() => change(s, "delete")} onAbsence={() => setAbsence(s)} /></div>
                         );
                       })}
                       <AddShift roles={d.roles.filter((r) => r.departments?.work_group_id === g.id)} wins={d.wins} onAdd={(f) => addShift(g.id, day, f)} />
@@ -295,6 +330,7 @@ function Planning({ tenant }: { tenant: Tenant }) {
           </section>
         );
       })}
+      {d && absence && <AbsenceDialog s={absence} name={d.emps.find((e) => e.id === absence.employee_id)?.full_name ?? ""} onClose={() => setAbsence(null)} onSave={(f) => markAbsence(absence, f)} />}
       {d && report && (() => {
         const g = groups.find((x) => x.id === report);
         return (
@@ -376,8 +412,40 @@ function WeekReport({ open, loc, week, over, name, confirmedWeek, wins, emps, sh
 
 function fmtDay(iso: string) { return new Date(iso + "T12:00:00").toLocaleDateString("it-IT", { day: "numeric", month: "short" }); }
 
-function ShiftCard({ s, over, day, eligible, onAssign, onTimes, onDelete }: { s: Shift; over?: boolean; day: string; eligible: { id: string; full_name: string }[];
-  onAssign: (eid: string | null) => void; onTimes: (a: string, b: string) => void; onDelete: () => void }) {
+type AbsenceForm = { kind: "permesso" | "ferie" | "malattia"; hours: number; note: string; free: boolean };
+function AbsenceDialog({ s, name, onClose, onSave }: { s: Shift; name: string; onClose: () => void; onSave: (f: AbsenceForm) => void }) {
+  const full = Math.round((Date.parse(s.ends_at) - Date.parse(s.starts_at)) / 36000) / 100;
+  const [f, setF] = useState<AbsenceForm>({ kind: "permesso", hours: full, note: "", free: true });
+  const cls = "h-9 w-full rounded-md border bg-background px-2 text-sm";
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader><DialogTitle className="font-display text-2xl">Assenza sul turno</DialogTitle></DialogHeader>
+        <p className="text-sm text-muted-foreground">{name} · {s.service_date.split("-").reverse().join("/")} · {s.service_windows?.label} {hhmm(s.starts_at)}–{hhmm(s.ends_at)} · {s.roles?.name}</p>
+        <label className="text-sm font-medium">Tipo
+          <select className={cls} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as AbsenceForm["kind"] })}>
+            <option value="permesso">Permesso</option><option value="ferie">Ferie</option><option value="malattia">Malattia (non scala ore)</option>
+          </select></label>
+        {f.kind !== "malattia" && <label className="text-sm font-medium">Ore da scalare dal saldo
+          <input type="number" step="0.25" min="0.25" className={cls} value={f.hours} onChange={(e) => setF({ ...f, hours: Number(e.target.value) })} />
+          <span className="text-xs font-normal text-muted-foreground">Durata del turno: {full.toLocaleString("it-IT")} h. Riducile se il permesso è parziale.</span></label>}
+        <label className="text-sm font-medium">Nota
+          <input className={cls} placeholder="Es. visita medica" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
+        <div className="space-y-1 text-sm">
+          <label className="flex items-center gap-2"><input type="radio" checked={f.free} onChange={() => setF({ ...f, free: true })} />Lascia il turno libero per un sostituto</label>
+          <label className="flex items-center gap-2"><input type="radio" checked={!f.free} onChange={() => setF({ ...f, free: false })} />Elimina il turno (non serve sostituire)</label>
+        </div>
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={onClose}>Annulla</Button>
+          <Button onClick={() => onSave(f)}>Registra</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ShiftCard({ s, over, day, eligible, onAssign, onTimes, onDelete, onAbsence }: { s: Shift; over?: boolean; day: string; eligible: { id: string; full_name: string }[];
+  onAssign: (eid: string | null) => void; onTimes: (a: string, b: string) => void; onDelete: () => void; onAbsence: () => void }) {
   const [edit, setEdit] = useState(false);
   return (
     <div className={cn("rounded-md border p-2.5 text-sm", s.employee_id ? "bg-background" : "border-destructive/50 bg-destructive/5", over && "border-2 border-destructive bg-destructive/10", edit && "ring-2 ring-primary")}>
@@ -395,6 +463,11 @@ function ShiftCard({ s, over, day, eligible, onAssign, onTimes, onDelete }: { s:
         <option value="">— libero —</option>
         {eligible.map((e) => <option key={e.id} value={e.id}>{e.full_name}</option>)}
       </select>
+      {s.employee_id && (
+        <button className="mt-1.5 flex w-full items-center justify-center gap-1 rounded border py-1 text-xs text-muted-foreground hover:bg-muted hover:text-primary" onClick={onAbsence}>
+          <UserMinus className="h-3.5 w-3.5" />Permesso / assenza
+        </button>
+      )}
       {edit && (
         <button className="mt-2 flex w-full items-center justify-center gap-1 rounded border border-destructive/50 py-1 text-xs text-destructive hover:bg-destructive/10" onClick={onDelete}>
           <Trash2 className="h-3.5 w-3.5" />Elimina turno
