@@ -369,7 +369,7 @@ function WeekReport({ open, loc, week, over, name, confirmedWeek, wins, emps, sh
       <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
         <DialogHeader><DialogTitle className="font-display text-2xl">Report {name}</DialogTitle></DialogHeader>
         {free.length > 0 && <p className="text-sm text-destructive">{free.length} turni senza persona</p>}
-        <ShareBar title={`${name} · Turni ${fmtDay(week)} – ${fmtDay(addDays(week, 6))}${confirmedWeek ? "" : " (bozza)"}`} getNode={() => gridRef.current} onPrint={doPrint}
+        <ShareBar title={`${name} · Turni ${fmtDay(week)} – ${fmtDay(addDays(week, 6))}${confirmedWeek ? "" : " (bozza)"}`} getNode={() => gridRef.current}
           getText={() => people.map(({ e, list }) => `${e.full_name}: ${list.map((s) => `${wd(s.service_date)} ${tm(s)}`).join(", ")}`).join("\n")} />
         <div className="report-print space-y-3">
         <div className="overflow-x-auto">

@@ -6,13 +6,22 @@ import { Button } from "@/components/ui/button";
 /** Crea un JPEG leggero (sfondo bianco) del nodo indicato: ~1.5x per restare leggibile su telefono. */
 async function nodeToJpeg(node: HTMLElement): Promise<Blob> {
   const { toJpeg } = await import("html-to-image");
-  const ratio = Math.min(2, Math.max(1, 1600 / Math.max(node.scrollWidth, 1)));
-  const url = await toJpeg(node, {
-    quality: 0.82, pixelRatio: ratio, backgroundColor: "#ffffff",
-    width: node.scrollWidth, height: node.scrollHeight,
-    style: { background: "#ffffff", color: "#111111", maxHeight: "none", overflow: "visible" },
-  });
-  return (await fetch(url)).blob();
+  // Usa un font di sistema sia per misurare sia per disegnare: evita testi sovrapposti
+  // dovuti ai web font non incorporati nell'immagine.
+  const prev = node.style.cssText;
+  node.style.fontFamily = "Arial, Helvetica, sans-serif";
+  node.style.background = "#ffffff";
+  node.style.color = "#111111";
+  node.style.padding = "12px";
+  node.style.letterSpacing = "normal";
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  try {
+    const w = node.scrollWidth, h = node.scrollHeight;
+    const ratio = Math.min(2, Math.max(1.3, 1600 / Math.max(w, 1)));
+    const url = await toJpeg(node, { quality: 0.85, pixelRatio: ratio, backgroundColor: "#ffffff", width: w, height: h, skipFonts: true,
+      style: { maxHeight: "none", overflow: "visible", margin: "0" } });
+    return (await fetch(url)).blob();
+  } finally { node.style.cssText = prev; }
 }
 
 export function ShareBar({ title, getText, getNode, onPrint }: { title: string; getText: () => string; getNode: () => HTMLElement | null; onPrint?: () => void }) {
