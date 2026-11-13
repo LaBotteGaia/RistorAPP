@@ -31,14 +31,19 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { if (user) landingPath().then((to) => navigate({ to, replace: true })); }, [user, navigate]);
+  useEffect(() => {
+    if (!user) return;
+    const inv = sessionStorage.getItem("invite_token");
+    if (inv) { navigate({ to: "/invito", search: { token: inv }, replace: true }); return; }
+    landingPath().then((to) => navigate({ to, replace: true }));
+  }, [user, navigate]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     const res = mode === "in"
       ? await supabase.auth.signInWithPassword({ email, password })
-      : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/wizard` } });
+      : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/auth` } });
     setBusy(false);
     if (res.error) { toast.error(res.error.message); return; }
     if (mode === "up" && !res.data.session) toast.success("Controlla la posta per confermare l'indirizzo.");

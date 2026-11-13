@@ -10,9 +10,11 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccessiRouteImport } from './routes/accessi'
 import { Route as ArchivioRouteImport } from './routes/archivio'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as FerieRouteImport } from './routes/ferie'
+import { Route as InvitoRouteImport } from './routes/invito'
 import { Route as PersoneRouteImport } from './routes/persone'
 import { Route as PlanningRouteImport } from './routes/planning'
 import { Route as StampaRouteImport } from './routes/stampa'
@@ -21,6 +23,11 @@ import { Route as WizardRouteImport } from './routes/wizard'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccessiRoute = AccessiRouteImport.update({
+  id: '/accessi',
+  path: '/accessi',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ArchivioRoute = ArchivioRouteImport.update({
@@ -36,6 +43,11 @@ const AuthRoute = AuthRouteImport.update({
 const FerieRoute = FerieRouteImport.update({
   id: '/ferie',
   path: '/ferie',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InvitoRoute = InvitoRouteImport.update({
+  id: '/invito',
+  path: '/invito',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PersoneRoute = PersoneRouteImport.update({
@@ -61,9 +73,11 @@ const WizardRoute = WizardRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/accessi': typeof AccessiRoute
   '/archivio': typeof ArchivioRoute
   '/auth': typeof AuthRoute
   '/ferie': typeof FerieRoute
+  '/invito': typeof InvitoRoute
   '/persone': typeof PersoneRoute
   '/planning': typeof PlanningRoute
   '/stampa': typeof StampaRoute
@@ -71,9 +85,11 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/accessi': typeof AccessiRoute
   '/archivio': typeof ArchivioRoute
   '/auth': typeof AuthRoute
   '/ferie': typeof FerieRoute
+  '/invito': typeof InvitoRoute
   '/persone': typeof PersoneRoute
   '/planning': typeof PlanningRoute
   '/stampa': typeof StampaRoute
@@ -82,9 +98,11 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/accessi': typeof AccessiRoute
   '/archivio': typeof ArchivioRoute
   '/auth': typeof AuthRoute
   '/ferie': typeof FerieRoute
+  '/invito': typeof InvitoRoute
   '/persone': typeof PersoneRoute
   '/planning': typeof PlanningRoute
   '/stampa': typeof StampaRoute
@@ -94,9 +112,11 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/accessi'
     | '/archivio'
     | '/auth'
     | '/ferie'
+    | '/invito'
     | '/persone'
     | '/planning'
     | '/stampa'
@@ -104,9 +124,11 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/accessi'
     | '/archivio'
     | '/auth'
     | '/ferie'
+    | '/invito'
     | '/persone'
     | '/planning'
     | '/stampa'
@@ -114,9 +136,11 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/accessi'
     | '/archivio'
     | '/auth'
     | '/ferie'
+    | '/invito'
     | '/persone'
     | '/planning'
     | '/stampa'
@@ -125,9 +149,11 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AccessiRoute: typeof AccessiRoute
   ArchivioRoute: typeof ArchivioRoute
   AuthRoute: typeof AuthRoute
   FerieRoute: typeof FerieRoute
+  InvitoRoute: typeof InvitoRoute
   PersoneRoute: typeof PersoneRoute
   PlanningRoute: typeof PlanningRoute
   StampaRoute: typeof StampaRoute
@@ -141,6 +167,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/accessi': {
+      id: '/accessi'
+      path: '/accessi'
+      fullPath: '/accessi'
+      preLoaderRoute: typeof AccessiRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/archivio': {
@@ -162,6 +195,13 @@ declare module '@tanstack/react-router' {
       path: '/ferie'
       fullPath: '/ferie'
       preLoaderRoute: typeof FerieRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invito': {
+      id: '/invito'
+      path: '/invito'
+      fullPath: '/invito'
+      preLoaderRoute: typeof InvitoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/persone': {
@@ -197,9 +237,11 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AccessiRoute: AccessiRoute,
   ArchivioRoute: ArchivioRoute,
   AuthRoute: AuthRoute,
   FerieRoute: FerieRoute,
+  InvitoRoute: InvitoRoute,
   PersoneRoute: PersoneRoute,
   PlanningRoute: PlanningRoute,
   StampaRoute: StampaRoute,

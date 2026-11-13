@@ -14,6 +14,7 @@ const NAV = [
   { to: "/ferie", label: "Ferie e permessi" },
   { to: "/persone", label: "Anagrafica" },
   { to: "/archivio", label: "Archivio settimane" },
+  { to: "/accessi", label: "Accessi e inviti" },
   { to: "/wizard", label: "Configurazione" },
 ] as const;
 

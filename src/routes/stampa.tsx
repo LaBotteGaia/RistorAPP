@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { ShareBar } from "@/components/report/ShareBar";
@@ -72,14 +72,15 @@ function Print({ tenant }: { tenant: Tenant }) {
     if (p?.roles && p.roles.departments?.work_group_id === g) return p.roles.sort_order;
     return Math.min(...gs.filter((s) => s.employee_id === id).map((s) => s.roles?.sort_order ?? 100)) + 1000;
   };
-  /** Dopo la conferma si mostra solo l'entrata: l'uscita è variabile. */
-  const tm = (s: S, g: string) => (isConf(g) ? hm(s.starts_at) : `${hm(s.starts_at)}–${hm(s.ends_at)}`);
+  /** Si mostra solo l'entrata: l'uscita è variabile. */
+  const tm = (s: S, _g?: string) => hm(s.starts_at);
   const byRole = (g: string, gs: S[]) => (a: string | null, b: string | null) => rank(a, g, gs) - rank(b, g, gs) || name(a).localeCompare(name(b));
 
   return (
     <div className="space-y-6 text-foreground">
       <div className="space-y-3 rounded-xl border bg-card p-4 print:hidden">
-        <p className="text-sm text-muted-foreground">Scegli cosa stampare o condividere. Formato A4 orizzontale: il foglio turni sta su una pagina, il report segue su pagina nuova.</p>
+        <Link to="/planning" className="inline-flex items-center rounded-md border px-3 py-1.5 text-sm">← Torna al planning</Link>
+        <p className="text-sm text-muted-foreground">Scegli cosa stampare o condividere. Formato A4 orizzontale: una pagina per reparto, con tabella turni (solo entrata) e report ore.</p>
         <div className="flex flex-wrap gap-4 text-sm">
           <span className="font-medium">Reparti:</span>
           {allGroups.map((g) => <label key={g.id} className="flex items-center gap-1.5"><input type="checkbox" checked={!off.has(g.id)}
@@ -98,42 +99,28 @@ function Print({ tenant }: { tenant: Tenant }) {
       </div>
 
       <div ref={ref} className="space-y-6 bg-background p-2">
-      <section className={secT ? "" : "hidden"}>
-        <h2 className="font-display text-xl">{d.name} · Turni {dlabel(week)} – {dlabel(end)}</h2>
-        {groups.length === 0 && <p className="mt-2 text-muted-foreground">Nessun turno in questa settimana.</p>}
-        <table className="mt-2 w-full table-fixed border-collapse text-[10px] leading-tight">
-          <thead><tr><th className="w-28 border p-1 text-left">Persona</th>{days.map((dd, i) => <th key={dd} className="border p-1">{String(WEEKDAYS[i] ?? "").slice(0, 3)} {dlabel(dd)}</th>)}</tr></thead>
-          <tbody>
-            {groups.map((g) => {
-              const gs = d.shifts.filter((s) => s.roles?.departments?.work_group_id === g.id);
-              const people = [...new Set(gs.map((s) => s.employee_id))].sort(byRole(g.id, gs));
-              return [
-                <tr key={g.id}><td colSpan={8} className="border bg-muted p-1 font-semibold">{g.name}{isConf(g.id) ? "" : " (bozza)"}</td></tr>,
-                ...people.map((p) => (
-                  <tr key={g.id + (p ?? "x")}>
+        {groups.length === 0 && <p className="text-muted-foreground">Nessun turno in questa settimana.</p>}
+        {groups.map((g) => {
+          const gs = d.shifts.filter((s) => s.roles?.departments?.work_group_id === g.id);
+          const people = [...new Set(gs.map((s) => s.employee_id))].sort(byRole(g.id, gs));
+          const assigned = people.filter((p): p is string => !!p);
+          return (
+            <section key={g.id} className="print-page space-y-3 border-b pb-6 print:border-0 print:pb-0">
+              <h2 className="font-display text-xl print:text-base">{d.name} · {g.name} · {dlabel(week)} – {dlabel(end)}{isConf(g.id) ? "" : " (bozza)"}</h2>
+              {secT && <table className="w-full table-fixed border-collapse text-[10px] leading-tight print:text-[9px]">
+                <thead><tr><th className="w-28 border p-1 text-left">Persona</th>{days.map((dd, i) => <th key={dd} className="border p-1">{String(WEEKDAYS[i] ?? "").slice(0, 3)} {dlabel(dd)}</th>)}</tr></thead>
+                <tbody>{people.map((p) => (
+                  <tr key={p ?? "x"}>
                     <td className="border p-1 font-medium">{name(p)}</td>
-                    {days.map((dd) => <td key={dd} className="border p-1 align-top">
-                      {gs.filter((s) => s.employee_id === p && s.service_date === dd).map((s) => <div key={s.id}>{tm(s, g.id)}</div>)}
+                    {days.map((dd) => <td key={dd} className="border p-1 text-center align-top">
+                      {gs.filter((s) => s.employee_id === p && s.service_date === dd).map((s) => <div key={s.id}>{tm(s)}</div>)}
                     </td>)}
                   </tr>
-                )),
-              ];
-            })}
-          </tbody>
-        </table>
-      </section>
-
-      <section className={secR ? (secT ? "print-break space-y-4" : "space-y-4") : "hidden"}>
-        <h2 className="font-display text-xl">Report settimanale · {d.name} · {dlabel(week)} – {dlabel(end)}</h2>
-        {groups.map((g) => {
-          const gs = d.shifts.filter((s) => s.roles?.departments?.work_group_id === g.id && s.employee_id);
-          const people = [...new Set(gs.map((s) => s.employee_id!))].sort(byRole(g.id, gs));
-          return (
-            <div key={g.id} className="break-inside-avoid">
-              <h3 className="font-semibold">{g.name} {isConf(g.id) ? "· confermata" : "· bozza"}</h3>
-              <table className="mt-1 w-full border-collapse text-xs">
-                <thead><tr className="bg-muted"><th className="border p-1 text-left">Persona</th><th className="border p-1 text-left">Turni lavorati</th><th className="border p-1">Ore</th><th className="border p-1">Ferie h</th><th className="border p-1">Permessi h</th><th className="border p-1">Malattia (turni)</th></tr></thead>
-                <tbody>{people.map((p) => {
+                ))}</tbody>
+              </table>}
+              {secR && <table className="w-full border-collapse text-[10px] leading-tight print:text-[9px]">
+                <thead><tr className="bg-muted"><th className="border p-1 text-left">Persona</th><th className="border p-1">Turni</th><th className="border p-1">Ore</th><th className="border p-1">Ferie h</th><th className="border p-1">Permessi h</th><th className="border p-1">Malattia (turni)</th></tr></thead>
+                <tbody>{assigned.map((p) => {
                   const mine = gs.filter((s) => s.employee_id === p);
                   const min = mine.reduce((a, s) => a + shiftMinutes(s), 0);
                   const lv = (k: string[]) => d.leaves.filter((l) => l.employee_id === p && k.includes(l.kind)).reduce((a, l) => a + leaveInWeek(l, week, end), 0) / 100;
@@ -141,7 +128,7 @@ function Print({ tenant }: { tenant: Tenant }) {
                   return (
                     <tr key={p}>
                       <td className="border p-1 font-medium">{name(p)}</td>
-                      <td className="border p-1">{mine.map((s) => `${dlabel(s.service_date)} ${tm(s, g.id)}`).join(" · ")}</td>
+                      <td className="border p-1 text-center">{mine.length}</td>
                       <td className="border p-1 text-center">{fmtH(min)}</td>
                       <td className="border p-1 text-center">{lv(["ferie"]) || "—"}</td>
                       <td className="border p-1 text-center">{lv(["permesso", "rol", "ex_festivita"]) || "—"}</td>
@@ -149,12 +136,11 @@ function Print({ tenant }: { tenant: Tenant }) {
                     </tr>
                   );
                 })}</tbody>
-              </table>
-            </div>
+              </table>}
+              {secR && <p className="text-[9px] text-muted-foreground">Ore ipotetiche sui turni pianificati. Ferie e permessi approvati ripartiti sulla settimana.</p>}
+            </section>
           );
         })}
-        <p className="text-[10px] text-muted-foreground">Ore ipotetiche calcolate sui turni pianificati. Ferie e permessi approvati, ripartiti sui giorni della settimana.</p>
-      </section>
       </div>
     </div>
   );
