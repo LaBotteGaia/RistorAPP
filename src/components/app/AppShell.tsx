@@ -18,7 +18,8 @@ const NAV = [
   { to: "/wizard", label: "Configurazione" },
 ] as const;
 
-export function AppShell({ title, children }: { title: string; children: (t: Tenant) => ReactNode }) {
+export function AppShell({ title, children, wide = false }: { title: string; children: (t: Tenant) => ReactNode; wide?: boolean }) {
+  const w = wide ? "max-w-[2400px] xl:px-10" : "max-w-6xl";
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -31,7 +32,7 @@ export function AppShell({ title, children }: { title: string; children: (t: Ten
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card print:hidden">
-        <div className="mx-auto flex max-w-6xl items-center gap-4 px-6 py-4">
+        <div className={`mx-auto flex ${w} items-center gap-4 px-6 py-4`}>
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-primary">{t.data.name}</p>
             <h1 className="font-display text-2xl text-foreground">{title}</h1>
@@ -50,7 +51,7 @@ export function AppShell({ title, children }: { title: string; children: (t: Ten
           </Sheet>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-6 py-8 print:max-w-none print:p-0">{children(t.data)}</main>
+      <main className={`mx-auto ${w} px-6 py-8 print:max-w-none print:p-0`}>{children(t.data)}</main>
     </div>
   );
 }

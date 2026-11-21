@@ -27,7 +27,7 @@ export const Route = createFileRoute("/planning")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: () => <AppShell title="Planning turni">{(t) => <Planning tenant={t} />}</AppShell>,
+  component: () => <AppShell title="Planning turni" wide>{(t) => <Planning tenant={t} />}</AppShell>,
 });
 
 type Shift = { id: string; role_id: string; employee_id: string | null; service_date: string; starts_at: string; ends_at: string; status: string;
@@ -366,7 +366,7 @@ function WeekReport({ open, loc, week, over, name, confirmedWeek, wins, emps, sh
   const wd = (d: string) => String(WEEKDAYS[(new Date(d + "T12:00:00").getDay() + 6) % 7] ?? "").slice(0, 3);
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto xl:max-w-[min(92vw,1600px)]">
         <DialogHeader><DialogTitle className="font-display text-2xl">Report {name}</DialogTitle></DialogHeader>
         {free.length > 0 && <p className="text-sm text-destructive">{free.length} turni senza persona</p>}
         <ShareBar title={`${name} · Turni ${fmtDay(week)} – ${fmtDay(addDays(week, 6))}${confirmedWeek ? "" : " (bozza)"}`} getNode={() => gridRef.current}
