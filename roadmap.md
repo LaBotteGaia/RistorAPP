@@ -9,3 +9,9 @@
 - [x] Anagrafica sempre modificabile dal manager + preferenze di servizio
 - [x] Assegnazione automatica persone dal planning
 - [x] Report: tabella turni prima della conferma, condivisione testo+immagine con scelta sezioni, stampa bianca, solo ora inizio se confermata
+
+## Marcatempo
+- [x] QR dinamico + totem bloccabile con PIN
+- [x] Esenzione forfait, PIN, inviti e documenti dalla scheda persona
+- [x] Area personale dipendente
+- [x] Presenze pianificate vs timbrate

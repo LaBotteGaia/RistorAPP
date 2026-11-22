@@ -10,9 +10,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { StepCard } from "@/components/wizard/StepCard";
+import { AccessBlock } from "@/components/people/AccessBlock";
 import { cn } from "@/lib/utils";
 
-type Emp = { id: string; full_name: string; active: boolean; contract_profile_id: string | null; min_shifts_week: number | null; max_shifts_week: number | null; max_shifts_by_window: Record<string, number>; split_pref: string; split_days_target: number | null; hour_margin_min: number | null };
+type Emp = { id: string; full_name: string; email: string | null; exempt_from_clock: boolean; pin_hash: string | null; user_id: string | null; active: boolean; contract_profile_id: string | null; min_shifts_week: number | null; max_shifts_week: number | null; max_shifts_by_window: Record<string, number>; split_pref: string; split_days_target: number | null; hour_margin_min: number | null };
 type Loc = { id: string; name: string };
 type Role = { id: string; name: string; location_id: string; departments: { name: string } | null };
 type CP = { id: string; name: string; code: string; max_weekly_minutes: number | null };
@@ -34,7 +35,7 @@ export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: stri
     queryKey: key,
     queryFn: async () => {
       const [emps, locs, roles, cps, el, er, led, ct, prefs, wins] = await Promise.all([
-        must(supabase.from("employees").select("id,full_name,active,contract_profile_id,min_shifts_week,max_shifts_week,max_shifts_by_window,split_pref,split_days_target,hour_margin_min").eq("tenant_id", tenantId).order("full_name")),
+        must(supabase.from("employees").select("id,full_name,email,exempt_from_clock,pin_hash,user_id,active,contract_profile_id,min_shifts_week,max_shifts_week,max_shifts_by_window,split_pref,split_days_target,hour_margin_min").eq("tenant_id", tenantId).order("full_name")),
         must(supabase.from("locations").select("id,name").eq("tenant_id", tenantId).order("created_at")),
         must(supabase.from("roles").select("id,name,location_id,departments(name)").eq("tenant_id", tenantId).is("archived_at", null).order("sort_order").order("name")),
         must(supabase.from("contract_profiles").select("id,name,code,max_weekly_minutes").eq("tenant_id", tenantId).order("name")),
@@ -96,6 +97,8 @@ export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: stri
               <button onClick={() => setOpenId(x.id)} className={cn("flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 text-left hover:bg-muted/50", !x.active && "opacity-60")}>
                 <span className="font-display text-lg text-foreground">{x.full_name}</span>
                 <span className="text-sm text-muted-foreground">{role ? role.name : "Nessuna mansione"}</span>
+                {x.user_id ? <span className="rounded-full bg-primary/10 px-2 text-xs leading-5 text-primary">App attiva</span> : null}
+                {x.exempt_from_clock ? <span className="rounded-full bg-muted px-2 text-xs leading-5">Forfait</span> : null}
                 <span className="ml-auto text-sm text-muted-foreground">{CONTRACT_KINDS.find((k) => k.value === ct?.kind)?.label}{ct?.weekly_contract_minutes != null && ` · ${fmtH(ct.weekly_contract_minutes * 100 / 60)} h`}{!x.active && " · non attivo"}</span>
               </button>
             </li>
@@ -126,6 +129,7 @@ export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: stri
               <span className="text-sm text-muted-foreground">Ferie {year}: <b className="text-foreground">{fmtH(bal("ferie"))} h</b> · Permessi: <b className="text-foreground">{fmtH(bal("permesso"))} h</b></span>
               <label className="ml-auto flex items-center gap-2 text-sm">Attivo<Switch checked={e.active} onCheckedChange={(v) => run(() => must(supabase.from("employees").update({ active: v }).eq("id", e.id)))} /></label>
             </div>
+            <AccessBlock key={e.id} tenantId={tenantId} e={e} onChanged={() => qc.invalidateQueries({ queryKey: key })} />
             <ShiftLimits e={e} wins={d.wins} onSave={(week, byWin) => run(() => must(supabase.from("employees").update({ max_shifts_week: week, max_shifts_by_window: byWin }).eq("id", e.id)))}
               onMin={(n) => run(() => must(supabase.from("employees").update({ min_shifts_week: n }).eq("id", e.id)))}
               onMargin={(m) => run(() => must(supabase.from("employees").update({ hour_margin_min: m }).eq("id", e.id)))} />

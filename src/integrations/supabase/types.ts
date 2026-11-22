@@ -273,6 +273,51 @@ export type Database = {
           },
         ]
       }
+      employee_documents: {
+        Row: {
+          category: string
+          created_at: string
+          employee_id: string
+          id: string
+          name: string
+          path: string
+          tenant_id: string
+        }
+        Insert: {
+          category?: string
+          created_at?: string
+          employee_id: string
+          id?: string
+          name: string
+          path: string
+          tenant_id: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          employee_id?: string
+          id?: string
+          name?: string
+          path?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "employee_documents_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employee_documents_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       employee_locations: {
         Row: {
           employee_id: string
@@ -388,12 +433,17 @@ export type Database = {
         Row: {
           active: boolean
           contract_profile_id: string | null
+          email: string | null
+          exempt_from_clock: boolean
           full_name: string
           hour_margin_min: number | null
           id: string
           max_shifts_by_window: Json
           max_shifts_week: number | null
           min_shifts_week: number | null
+          pin_failed: number
+          pin_hash: string | null
+          pin_locked_until: string | null
           split_days_target: number | null
           split_pref: string
           tenant_id: string
@@ -402,12 +452,17 @@ export type Database = {
         Insert: {
           active?: boolean
           contract_profile_id?: string | null
+          email?: string | null
+          exempt_from_clock?: boolean
           full_name: string
           hour_margin_min?: number | null
           id?: string
           max_shifts_by_window?: Json
           max_shifts_week?: number | null
           min_shifts_week?: number | null
+          pin_failed?: number
+          pin_hash?: string | null
+          pin_locked_until?: string | null
           split_days_target?: number | null
           split_pref?: string
           tenant_id: string
@@ -416,12 +471,17 @@ export type Database = {
         Update: {
           active?: boolean
           contract_profile_id?: string | null
+          email?: string | null
+          exempt_from_clock?: boolean
           full_name?: string
           hour_margin_min?: number | null
           id?: string
           max_shifts_by_window?: Json
           max_shifts_week?: number | null
           min_shifts_week?: number | null
+          pin_failed?: number
+          pin_hash?: string | null
+          pin_locked_until?: string | null
           split_days_target?: number | null
           split_pref?: string
           tenant_id?: string
@@ -482,6 +542,51 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "employees"
             referencedColumns: ["tenant_id", "id"]
+          },
+        ]
+      }
+      kiosk_devices: {
+        Row: {
+          created_at: string
+          id: string
+          location_id: string
+          name: string
+          revoked_at: string | null
+          tenant_id: string
+          token_hash: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          location_id: string
+          name?: string
+          revoked_at?: string | null
+          tenant_id: string
+          token_hash: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          location_id?: string
+          name?: string
+          revoked_at?: string | null
+          tenant_id?: string
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kiosk_devices_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kiosk_devices_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -695,10 +800,12 @@ export type Database = {
         Row: {
           address: string | null
           ccnl: string
+          clock_settings: Json
           created_at: string
           day_rollover: string | null
           id: string
           kind: Database["public"]["Enums"]["location_kind"]
+          kiosk_pin_hash: string | null
           name: string
           schedule_rules: Json
           tenant_id: string
@@ -706,10 +813,12 @@ export type Database = {
         Insert: {
           address?: string | null
           ccnl?: string
+          clock_settings?: Json
           created_at?: string
           day_rollover?: string | null
           id?: string
           kind?: Database["public"]["Enums"]["location_kind"]
+          kiosk_pin_hash?: string | null
           name: string
           schedule_rules?: Json
           tenant_id: string
@@ -717,10 +826,12 @@ export type Database = {
         Update: {
           address?: string | null
           ccnl?: string
+          clock_settings?: Json
           created_at?: string
           day_rollover?: string | null
           id?: string
           kind?: Database["public"]["Enums"]["location_kind"]
+          kiosk_pin_hash?: string | null
           name?: string
           schedule_rules?: Json
           tenant_id?: string
@@ -1404,6 +1515,83 @@ export type Database = {
         }
         Relationships: []
       }
+      time_entries: {
+        Row: {
+          auto_closed: boolean
+          clock_in: string
+          clock_out: string | null
+          created_at: string
+          edited_by: string | null
+          employee_id: string
+          id: string
+          in_method: string
+          location_id: string
+          note: string | null
+          out_method: string | null
+          shift_id: string | null
+          tenant_id: string
+        }
+        Insert: {
+          auto_closed?: boolean
+          clock_in: string
+          clock_out?: string | null
+          created_at?: string
+          edited_by?: string | null
+          employee_id: string
+          id?: string
+          in_method?: string
+          location_id: string
+          note?: string | null
+          out_method?: string | null
+          shift_id?: string | null
+          tenant_id: string
+        }
+        Update: {
+          auto_closed?: boolean
+          clock_in?: string
+          clock_out?: string | null
+          created_at?: string
+          edited_by?: string | null
+          employee_id?: string
+          id?: string
+          in_method?: string
+          location_id?: string
+          note?: string | null
+          out_method?: string | null
+          shift_id?: string | null
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "time_entries_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "time_entries_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "time_entries_shift_id_fkey"
+            columns: ["shift_id"]
+            isOneToOne: false
+            referencedRelation: "shifts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "time_entries_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       work_groups: {
         Row: {
           code: string
@@ -1496,6 +1684,28 @@ export type Database = {
       }
     }
     Functions: {
+      _close_stale_entries: {
+        Args: { p_employee?: string; p_tenant: string }
+        Returns: number
+      }
+      _kiosk: {
+        Args: { p_token: string }
+        Returns: {
+          created_at: string
+          id: string
+          location_id: string
+          name: string
+          revoked_at: string | null
+          tenant_id: string
+          token_hash: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "kiosk_devices"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       _ledger_usage_from_change: {
         Args: {
           p_centihours: number
@@ -1506,6 +1716,14 @@ export type Database = {
           p_year: number
         }
         Returns: number
+      }
+      _punch: {
+        Args: { p_employee: string; p_location: string; p_method: string }
+        Returns: Json
+      }
+      _qr_code: {
+        Args: { p_secret: string; p_window: number }
+        Returns: string
       }
       accept_invitation: { Args: { p_token: string }; Returns: string }
       apply_shift_change: {
@@ -1522,11 +1740,13 @@ export type Database = {
         }
         Returns: string
       }
+      attendance_refresh: { Args: { p_tenant: string }; Returns: number }
       batch_assign_shifts: { Args: { p_assignments: Json }; Returns: number }
       can_lead_role: {
         Args: { p_role: string; p_tenant: string }
         Returns: boolean
       }
+      clock_scan: { Args: { p_code: string; p_device: string }; Returns: Json }
       create_tenant: {
         Args: { p_name: string; p_timezone?: string; p_vacation_month?: number }
         Returns: string
@@ -1565,6 +1785,35 @@ export type Database = {
       }
       is_tenant_manager: { Args: { p_tenant: string }; Returns: boolean }
       is_tenant_member: { Args: { p_tenant: string }; Returns: boolean }
+      kiosk_info: { Args: { p_token: string }; Returns: Json }
+      kiosk_pin_punch: {
+        Args: { p_employee: string; p_pin: string; p_token: string }
+        Returns: Json
+      }
+      kiosk_register: {
+        Args: { p_location: string; p_name?: string }
+        Returns: string
+      }
+      kiosk_staff: {
+        Args: { p_token: string }
+        Returns: {
+          full_name: string
+          id: string
+        }[]
+      }
+      kiosk_unlock: {
+        Args: { p_pin: string; p_token: string }
+        Returns: boolean
+      }
+      my_contract: {
+        Args: never
+        Returns: {
+          kind: Database["public"]["Enums"]["contract_kind"]
+          valid_from: string
+          valid_to: string
+          weekly_contract_minutes: number
+        }[]
+      }
       role_work_group: {
         Args: { p_role: string; p_tenant: string }
         Returns: string
@@ -1578,6 +1827,15 @@ export type Database = {
         }
         Returns: string
       }
+      set_employee_pin: {
+        Args: { p_employee: string; p_pin: string }
+        Returns: undefined
+      }
+      set_kiosk_pin: {
+        Args: { p_location: string; p_pin: string }
+        Returns: undefined
+      }
+      set_my_pin: { Args: { p_pin: string }; Returns: undefined }
       team_availability: {
         Args: {
           p_from: string

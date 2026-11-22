@@ -7,6 +7,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { must } from "@/lib/db";
+import { myRole } from "@/lib/landing";
 import type { Tenant } from "@/routes/wizard";
 
 const NAV = [
@@ -14,6 +15,7 @@ const NAV = [
   { to: "/ferie", label: "Ferie e permessi" },
   { to: "/persone", label: "Anagrafica" },
   { to: "/archivio", label: "Archivio settimane" },
+  { to: "/marcatempo", label: "Marcatempo e presenze" },
   { to: "/accessi", label: "Accessi e inviti" },
   { to: "/wizard", label: "Configurazione" },
 ] as const;
@@ -28,7 +30,11 @@ export function AppShell({ title, children, wide = false }: { title: string; chi
     queryKey: ["tenant", user?.id], enabled: !!user, staleTime: 5 * 60_000,
     queryFn: async () => ((await must(supabase.from("tenants").select("id,name,timezone,vacation_year_start_month,setup_step").order("created_at").limit(1)))[0] ?? null) as Tenant | null,
   });
-  if (!t.data) return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Caricamento…</div>;
+  const role = useQuery({ queryKey: ["myRole", user?.id], enabled: !!user, staleTime: 5 * 60_000, queryFn: myRole });
+  const employee = role.data === "employee";
+  const nav = employee ? [{ to: "/me", label: "Area personale" }] as const : [...NAV, { to: "/me", label: "Area personale" }] as const;
+  useEffect(() => { if (employee && !["/me"].includes(window.location.pathname)) navigate({ to: "/me", replace: true }); }, [employee, navigate]);
+  if (!t.data || role.isLoading) return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Caricamento…</div>;
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card print:hidden">
@@ -42,7 +48,7 @@ export function AppShell({ title, children, wide = false }: { title: string; chi
             <SheetContent side="right" className="w-72">
               <SheetHeader><SheetTitle className="font-display text-xl">{t.data.name}</SheetTitle></SheetHeader>
               <nav className="mt-6 flex flex-col gap-1">
-                {NAV.map((n) => (
+                {nav.map((n) => (
                   <Link key={n.to} to={n.to} onClick={() => setOpen(false)} className="rounded-md px-3 py-2.5 text-base text-foreground hover:bg-muted" activeProps={{ className: "bg-primary text-primary-foreground hover:bg-primary" }}>{n.label}</Link>
                 ))}
                 <button className="mt-4 rounded-md px-3 py-2.5 text-left text-base text-muted-foreground hover:bg-muted" onClick={() => supabase.auth.signOut()}>Esci</button>

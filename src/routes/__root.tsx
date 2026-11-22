@@ -4,6 +4,8 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
+  useNavigate,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -127,7 +129,18 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      <KioskGuard />
       <Toaster richColors />
     </QueryClientProvider>
   );
+}
+
+/** Modalità totem: finché è attiva, qualsiasi pagina dell'app riporta al marcatempo. */
+function KioskGuard() {
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (path !== "/totem" && localStorage.getItem("kiosk_mode") === "1") navigate({ to: "/totem", replace: true });
+  }, [path, navigate]);
+  return null;
 }

@@ -15,9 +15,13 @@ import { Route as ArchivioRouteImport } from './routes/archivio'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as FerieRouteImport } from './routes/ferie'
 import { Route as InvitoRouteImport } from './routes/invito'
+import { Route as MarcatempoRouteImport } from './routes/marcatempo'
+import { Route as MeRouteImport } from './routes/me'
 import { Route as PersoneRouteImport } from './routes/persone'
 import { Route as PlanningRouteImport } from './routes/planning'
 import { Route as StampaRouteImport } from './routes/stampa'
+import { Route as TimbraRouteImport } from './routes/timbra'
+import { Route as TotemRouteImport } from './routes/totem'
 import { Route as WizardRouteImport } from './routes/wizard'
 
 const IndexRoute = IndexRouteImport.update({
@@ -50,6 +54,16 @@ const InvitoRoute = InvitoRouteImport.update({
   path: '/invito',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MarcatempoRoute = MarcatempoRouteImport.update({
+  id: '/marcatempo',
+  path: '/marcatempo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MeRoute = MeRouteImport.update({
+  id: '/me',
+  path: '/me',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PersoneRoute = PersoneRouteImport.update({
   id: '/persone',
   path: '/persone',
@@ -65,6 +79,16 @@ const StampaRoute = StampaRouteImport.update({
   path: '/stampa',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TimbraRoute = TimbraRouteImport.update({
+  id: '/timbra',
+  path: '/timbra',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TotemRoute = TotemRouteImport.update({
+  id: '/totem',
+  path: '/totem',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WizardRoute = WizardRouteImport.update({
   id: '/wizard',
   path: '/wizard',
@@ -78,9 +102,13 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/ferie': typeof FerieRoute
   '/invito': typeof InvitoRoute
+  '/marcatempo': typeof MarcatempoRoute
+  '/me': typeof MeRoute
   '/persone': typeof PersoneRoute
   '/planning': typeof PlanningRoute
   '/stampa': typeof StampaRoute
+  '/timbra': typeof TimbraRoute
+  '/totem': typeof TotemRoute
   '/wizard': typeof WizardRoute
 }
 export interface FileRoutesByTo {
@@ -90,9 +118,13 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/ferie': typeof FerieRoute
   '/invito': typeof InvitoRoute
+  '/marcatempo': typeof MarcatempoRoute
+  '/me': typeof MeRoute
   '/persone': typeof PersoneRoute
   '/planning': typeof PlanningRoute
   '/stampa': typeof StampaRoute
+  '/timbra': typeof TimbraRoute
+  '/totem': typeof TotemRoute
   '/wizard': typeof WizardRoute
 }
 export interface FileRoutesById {
@@ -103,9 +135,13 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/ferie': typeof FerieRoute
   '/invito': typeof InvitoRoute
+  '/marcatempo': typeof MarcatempoRoute
+  '/me': typeof MeRoute
   '/persone': typeof PersoneRoute
   '/planning': typeof PlanningRoute
   '/stampa': typeof StampaRoute
+  '/timbra': typeof TimbraRoute
+  '/totem': typeof TotemRoute
   '/wizard': typeof WizardRoute
 }
 export interface FileRouteTypes {
@@ -117,9 +153,13 @@ export interface FileRouteTypes {
     | '/auth'
     | '/ferie'
     | '/invito'
+    | '/marcatempo'
+    | '/me'
     | '/persone'
     | '/planning'
     | '/stampa'
+    | '/timbra'
+    | '/totem'
     | '/wizard'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -129,9 +169,13 @@ export interface FileRouteTypes {
     | '/auth'
     | '/ferie'
     | '/invito'
+    | '/marcatempo'
+    | '/me'
     | '/persone'
     | '/planning'
     | '/stampa'
+    | '/timbra'
+    | '/totem'
     | '/wizard'
   id:
     | '__root__'
@@ -141,9 +185,13 @@ export interface FileRouteTypes {
     | '/auth'
     | '/ferie'
     | '/invito'
+    | '/marcatempo'
+    | '/me'
     | '/persone'
     | '/planning'
     | '/stampa'
+    | '/timbra'
+    | '/totem'
     | '/wizard'
   fileRoutesById: FileRoutesById
 }
@@ -154,9 +202,13 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   FerieRoute: typeof FerieRoute
   InvitoRoute: typeof InvitoRoute
+  MarcatempoRoute: typeof MarcatempoRoute
+  MeRoute: typeof MeRoute
   PersoneRoute: typeof PersoneRoute
   PlanningRoute: typeof PlanningRoute
   StampaRoute: typeof StampaRoute
+  TimbraRoute: typeof TimbraRoute
+  TotemRoute: typeof TotemRoute
   WizardRoute: typeof WizardRoute
 }
 
@@ -204,6 +256,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InvitoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/marcatempo': {
+      id: '/marcatempo'
+      path: '/marcatempo'
+      fullPath: '/marcatempo'
+      preLoaderRoute: typeof MarcatempoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/me': {
+      id: '/me'
+      path: '/me'
+      fullPath: '/me'
+      preLoaderRoute: typeof MeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/persone': {
       id: '/persone'
       path: '/persone'
@@ -225,6 +291,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StampaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/timbra': {
+      id: '/timbra'
+      path: '/timbra'
+      fullPath: '/timbra'
+      preLoaderRoute: typeof TimbraRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/totem': {
+      id: '/totem'
+      path: '/totem'
+      fullPath: '/totem'
+      preLoaderRoute: typeof TotemRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/wizard': {
       id: '/wizard'
       path: '/wizard'
@@ -242,9 +322,13 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   FerieRoute: FerieRoute,
   InvitoRoute: InvitoRoute,
+  MarcatempoRoute: MarcatempoRoute,
+  MeRoute: MeRoute,
   PersoneRoute: PersoneRoute,
   PlanningRoute: PlanningRoute,
   StampaRoute: StampaRoute,
+  TimbraRoute: TimbraRoute,
+  TotemRoute: TotemRoute,
   WizardRoute: WizardRoute,
 }
 export const routeTree = rootRouteImport

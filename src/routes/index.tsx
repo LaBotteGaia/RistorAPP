@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
-import { landingPath } from "@/lib/landing";
+import { landingPath, takeScanReturn } from "@/lib/landing";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -22,7 +22,7 @@ function Index() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   useEffect(() => {
-    if (!loading && user) { const inv = sessionStorage.getItem("invite_token"); if (inv) { navigate({ to: "/invito", search: { token: inv }, replace: true }); return; } landingPath().then((to) => navigate({ to, replace: true })); }
+    if (!loading && user) { const scan = takeScanReturn(); if (scan) { window.location.replace(scan); return; } const inv = sessionStorage.getItem("invite_token"); if (inv) { navigate({ to: "/invito", search: { token: inv }, replace: true }); return; } landingPath().then((to) => navigate({ to, replace: true })); }
   }, [loading, user, navigate]);
 
   return (

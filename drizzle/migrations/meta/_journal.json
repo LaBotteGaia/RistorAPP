@@ -169,6 +169,13 @@
       "when": 1794601137330,
       "tag": "0023_invitation_preview",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795372524455,
+      "tag": "0024_marcatempo_area_personale",
+      "breakpoints": true
     }
   ]
 }

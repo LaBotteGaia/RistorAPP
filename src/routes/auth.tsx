@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
-import { landingPath } from "@/lib/landing";
+import { landingPath, takeScanReturn } from "@/lib/landing";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +33,8 @@ function AuthPage() {
 
   useEffect(() => {
     if (!user) return;
+    const scan = takeScanReturn();
+    if (scan) { window.location.replace(scan); return; }
     const inv = sessionStorage.getItem("invite_token");
     if (inv) { navigate({ to: "/invito", search: { token: inv }, replace: true }); return; }
     landingPath().then((to) => navigate({ to, replace: true }));
