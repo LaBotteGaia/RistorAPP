@@ -14,9 +14,9 @@ const NAV = [
   { to: "/planning", label: "Planning" },
   { to: "/ferie", label: "Ferie e permessi" },
   { to: "/persone", label: "Anagrafica" },
+  { to: "/accessi", label: "Accessi esterni e inviti" },
   { to: "/archivio", label: "Archivio settimane" },
   { to: "/marcatempo", label: "Marcatempo e presenze" },
-  { to: "/accessi", label: "Accessi e inviti" },
   { to: "/wizard", label: "Configurazione" },
 ] as const;
 
@@ -38,13 +38,13 @@ export function AppShell({ title, children, wide = false }: { title: string; chi
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card print:hidden">
-        <div className={`mx-auto flex ${w} items-center gap-4 px-6 py-4`}>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-primary">{t.data.name}</p>
-            <h1 className="font-display text-2xl text-foreground">{title}</h1>
+        <div className={`mx-auto flex ${w} items-center gap-3 px-4 py-3 sm:gap-4 sm:px-6 sm:py-4`}>
+          <div className="min-w-0">
+            <p className="truncate text-xs font-semibold uppercase tracking-widest text-primary">{t.data.name}</p>
+            <h1 className="truncate font-display text-xl text-foreground sm:text-2xl">{title}</h1>
           </div>
           <Sheet open={open} onOpenChange={setOpen}>
-            <SheetTrigger asChild><Button variant="outline" size="icon" className="ml-auto" aria-label="Apri menù"><Menu className="h-5 w-5" /></Button></SheetTrigger>
+            <SheetTrigger asChild><Button variant="outline" size="icon" className="ml-auto shrink-0" aria-label="Apri menù"><Menu className="h-5 w-5" /></Button></SheetTrigger>
             <SheetContent side="right" className="w-72">
               <SheetHeader><SheetTitle className="font-display text-xl">{t.data.name}</SheetTitle></SheetHeader>
               <nav className="mt-6 flex flex-col gap-1">
@@ -57,7 +57,7 @@ export function AppShell({ title, children, wide = false }: { title: string; chi
           </Sheet>
         </div>
       </header>
-      <main className={`mx-auto ${w} px-6 py-8 print:max-w-none print:p-0`}>{children(t.data)}</main>
+      <main className={`mx-auto ${w} px-4 py-5 sm:px-6 sm:py-8 print:max-w-none print:p-0`}>{children(t.data)}</main>
     </div>
   );
 }

@@ -13,5 +13,5 @@ export const Route = createFileRoute("/accessi")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: () => <AppShell title="Accessi e inviti">{(t) => <InvitesManager tenantId={t.id} tenantName={t.name} />}</AppShell>,
+  component: () => <AppShell title="Accessi esterni e inviti">{(t) => <InvitesManager tenantId={t.id} tenantName={t.name} />}</AppShell>,
 });

@@ -49,24 +49,9 @@ export function InvitesManager({ tenantId, tenantName }: { tenantId: string; ten
   const sel = "h-10 w-full rounded-md border bg-background px-2 text-sm";
   return (
     <div className="space-y-8">
-      <form onSubmit={invite} className="space-y-3 rounded-xl border bg-card p-5">
-        <h2 className="font-display text-xl">Invita un operatore</h2>
-        <p className="text-sm text-muted-foreground">L'operatore riceve un link: accede o si registra con la stessa email e viene collegato al ristorante.</p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Input type="email" required placeholder="email@esempio.it" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <select className={sel} value={role} onChange={(e) => setRole(e.target.value as Role)}>{ROLES.map((r) => <option key={r.v} value={r.v}>{r.l}</option>)}</select>
-          <select className={sel} value={emp} onChange={(e) => setEmp(e.target.value)}>
-            <option value="">Collega alla scheda in anagrafica (facoltativo)</option>
-            {d.emps.filter((x) => !x.user_id).map((x) => <option key={x.id} value={x.id}>{x.full_name}</option>)}
-          </select>
-        </div>
-        {role === "responsabile" && <div className="flex flex-wrap gap-4 text-sm"><span className="font-medium">Reparti:</span>
-          {d.wgs.map((g) => <label key={g.id} className="flex items-center gap-1.5"><input type="checkbox" checked={groups.includes(g.id)} onChange={() => setGroups((s) => s.includes(g.id) ? s.filter((x) => x !== g.id) : [...s, g.id])} />{g.name}</label>)}</div>}
-        <Button type="submit" disabled={role === "responsabile" && groups.length === 0}>Crea invito</Button>
-      </form>
-
       <section className="space-y-2">
         <h2 className="font-display text-xl">Inviti in attesa</h2>
+        <p className="text-sm text-muted-foreground">Tutti gli inviti non ancora accettati, anche quelli creati dalle schede in Anagrafica.</p>
         {pending.length === 0 && <p className="text-sm text-muted-foreground">Nessun invito in attesa.</p>}
         {pending.map((i) => (
           <div key={i.id} className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 text-sm">
@@ -79,6 +64,22 @@ export function InvitesManager({ tenantId, tenantName }: { tenantId: string; ten
           </div>
         ))}
       </section>
+
+      <form onSubmit={invite} className="space-y-3 rounded-xl border bg-card p-5">
+        <h2 className="font-display text-xl">Invita una figura esterna</h2>
+        <p className="text-sm text-muted-foreground">Per soci, manager o consulenti senza scheda in anagrafica. I lavoratori si invitano dalla loro scheda in Anagrafica.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Input type="email" required placeholder="email@esempio.it" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <select className={sel} value={role} onChange={(e) => setRole(e.target.value as Role)}>{ROLES.map((r) => <option key={r.v} value={r.v}>{r.l}</option>)}</select>
+          <select className={sel} value={emp} onChange={(e) => setEmp(e.target.value)}>
+            <option value="">Collega alla scheda in anagrafica (facoltativo)</option>
+            {d.emps.filter((x) => !x.user_id).map((x) => <option key={x.id} value={x.id}>{x.full_name}</option>)}
+          </select>
+        </div>
+        {role === "responsabile" && <div className="flex flex-wrap gap-4 text-sm"><span className="font-medium">Reparti:</span>
+          {d.wgs.map((g) => <label key={g.id} className="flex items-center gap-1.5"><input type="checkbox" checked={groups.includes(g.id)} onChange={() => setGroups((s) => s.includes(g.id) ? s.filter((x) => x !== g.id) : [...s, g.id])} />{g.name}</label>)}</div>}
+        <Button type="submit" disabled={role === "responsabile" && groups.length === 0}>Crea invito</Button>
+      </form>
 
       <section className="space-y-2">
         <h2 className="font-display text-xl">Chi ha accesso</h2>

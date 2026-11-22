@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Download, QrCode } from "lucide-react";
+import { Download, Menu, QrCode } from "lucide-react";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { AppShell } from "@/components/app/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { must } from "@/lib/db";
@@ -33,6 +34,8 @@ const STATUS: Record<string, string> = { proposed: "In attesa", agreed: "Approva
 
 function Me({ tenant }: { tenant: Tenant }) {
   const qc = useQueryClient();
+  const [tab, setTab] = useState<string | null>(null);
+  const [menu, setMenu] = useState(false);
   const year = vacationYear(tenant.vacation_year_start_month);
   const q = useQuery({
     queryKey: ["me", tenant.id],
@@ -60,18 +63,32 @@ function Me({ tenant }: { tenant: Tenant }) {
   const weekStart = (() => { const x = new Date(); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; })();
   const weekMin = d.entries!.filter((e) => new Date(e.clock_in) >= weekStart && e.clock_out).reduce((s, e) => s + minutesBetween(e.clock_in, e.clock_out!), 0);
   const open = d.entries!.find((e) => !e.clock_out);
+  const sections = [...(d.emp.exempt_from_clock ? [] : [{ v: "presenze", l: "Presenze" }]), { v: "turni", l: "Turni" }, { v: "ferie", l: "Ferie e permessi" }, { v: "profilo", l: "Profilo e PIN" }, { v: "documenti", l: "Documenti" }];
+  const cur = tab ?? (d.emp.exempt_from_clock ? "ferie" : "presenze");
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="rounded-xl border bg-card p-5">
-        <p className="font-display text-2xl">Ciao, {d.emp.full_name}</p>
+    <div className="mx-auto max-w-3xl space-y-5">
+      <div className="rounded-xl border bg-card p-4 sm:p-5">
+        <p className="font-display text-xl sm:text-2xl">Ciao, {d.emp.full_name}</p>
         {!d.emp.exempt_from_clock && <p className="mt-1 text-sm text-muted-foreground">{open ? <>In servizio dalle <b className="text-foreground">{hm(open.clock_in)}</b></> : "Non in servizio"} · questa settimana {fmtMin(weekMin)}</p>}
         {!d.emp.exempt_from_clock && <p className="mt-3 flex items-center gap-2 text-sm"><QrCode className="h-4 w-4 text-primary" />Per timbrare inquadra con la fotocamera il QR sul tablet del locale.</p>}
         {!d.emp.pin_hash && !d.emp.exempt_from_clock && <p className="mt-2 text-sm text-destructive">Imposta il tuo PIN nella scheda "Profilo": ti serve se dimentichi il telefono.</p>}
       </div>
 
-      <Tabs defaultValue={d.emp.exempt_from_clock ? "ferie" : "presenze"}>
-        <TabsList className="flex w-full flex-wrap">
+      <Tabs value={cur} onValueChange={setTab}>
+        <div className="flex items-center gap-3 sm:hidden">
+          <p className="mr-auto font-display text-xl">{sections.find((s) => s.v === cur)?.l}</p>
+          <Sheet open={menu} onOpenChange={setMenu}>
+            <SheetTrigger asChild><Button variant="outline" size="sm" className="shrink-0"><Menu className="mr-1 h-4 w-4" />Sezioni</Button></SheetTrigger>
+            <SheetContent side="bottom" className="rounded-t-xl">
+              <SheetHeader><SheetTitle className="font-display">La mia area</SheetTitle></SheetHeader>
+              <nav className="mt-4 flex flex-col gap-1 pb-4">
+                {sections.map((s) => <button key={s.v} onClick={() => { setTab(s.v); setMenu(false); }} className={`rounded-md px-3 py-3 text-left text-base ${s.v === cur ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>{s.l}</button>)}
+              </nav>
+            </SheetContent>
+          </Sheet>
+        </div>
+        <TabsList className="hidden w-full flex-wrap sm:flex">
           {!d.emp.exempt_from_clock && <TabsTrigger value="presenze">Presenze</TabsTrigger>}
           <TabsTrigger value="turni">Turni</TabsTrigger>
           <TabsTrigger value="ferie">Ferie e permessi</TabsTrigger>
@@ -84,12 +101,12 @@ function Me({ tenant }: { tenant: Tenant }) {
           {d.entries!.map((e) => {
             const sh = e.shifts as { starts_at: string; ends_at: string } | null;
             return (
-              <div key={e.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border bg-card p-3 text-sm">
-                <span className="w-28 font-medium">{fd(e.clock_in)}</span>
+              <div key={e.id} className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-lg border bg-card p-3 text-sm sm:flex sm:flex-wrap sm:items-center">
+                <span className="col-span-2 font-medium sm:w-28">{fd(e.clock_in)}</span>
                 <span>Entrata <b>{hm(e.clock_in)}</b></span>
                 <span>Uscita <b>{hm(e.clock_out)}</b>{e.auto_closed && <span className="ml-1 text-xs text-destructive">(automatica)</span>}</span>
                 {e.clock_out && <span className="text-muted-foreground">{fmtMin(minutesBetween(e.clock_in, e.clock_out))}</span>}
-                {sh && <span className="ml-auto text-xs text-muted-foreground">Turno {hm(sh.starts_at)}–{hm(sh.ends_at)}</span>}
+                {sh && <span className="col-span-2 text-xs sm:ml-auto text-muted-foreground">Turno {hm(sh.starts_at)}–{hm(sh.ends_at)}</span>}
               </div>
             );
           })}
@@ -102,7 +119,7 @@ function Me({ tenant }: { tenant: Tenant }) {
 
         <TabsContent value="ferie" className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Ferie residue {year}</p><p className="font-display text-2xl">{h(bal("ferie"))} h</p></div>
+            <div className="rounded-lg border bg-card p-3 sm:p-4"><p className="text-xs text-muted-foreground">Ferie residue {year}</p><p className="font-display text-2xl">{h(bal("ferie"))} h</p></div>
             <div className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">Permessi residui</p><p className="font-display text-2xl">{h(bal("permesso"))} h</p></div>
           </div>
           <LeaveForm tenantId={tenant.id} empId={d.emp.id} onDone={reload} />
@@ -110,7 +127,7 @@ function Me({ tenant }: { tenant: Tenant }) {
           {d.reqs!.length === 0 && <p className="text-sm text-muted-foreground">Nessuna richiesta.</p>}
           {d.reqs!.map((r) => <div key={r.id} className="flex flex-wrap gap-3 rounded-lg border bg-card p-3 text-sm"><span className="font-medium capitalize">{r.kind}</span><span>{fd(r.start_date)} – {fd(r.end_date)}</span><span>{h(r.debit_centihours)} h</span><span className="ml-auto rounded-full bg-muted px-2 text-xs leading-5">{STATUS[r.status] ?? r.status}</span></div>)}
           <h3 className="font-display text-lg">Movimenti del monte ore</h3>
-          {d.led!.map((l, i) => <div key={i} className="flex gap-3 border-b py-1.5 text-sm"><span className="w-24 text-muted-foreground">{new Date(l.created_at).toLocaleDateString("it-IT")}</span><span className="capitalize">{l.leave_kind}</span><span className="text-muted-foreground">{l.note}</span><span className="ml-auto tabular-nums">{l.amount_centihours > 0 ? "+" : ""}{h(l.amount_centihours)} h</span></div>)}
+          {d.led!.map((l, i) => <div key={i} className="flex flex-wrap gap-x-3 border-b py-1.5 text-sm"><span className="w-24 text-muted-foreground">{new Date(l.created_at).toLocaleDateString("it-IT")}</span><span className="capitalize">{l.leave_kind}</span><span className="text-muted-foreground">{l.note}</span><span className="ml-auto tabular-nums">{l.amount_centihours > 0 ? "+" : ""}{h(l.amount_centihours)} h</span></div>)}
         </TabsContent>
 
         <TabsContent value="profilo" className="space-y-4">
@@ -126,7 +143,7 @@ function Me({ tenant }: { tenant: Tenant }) {
           {d.docs!.length === 0 && <p className="text-sm text-muted-foreground">Nessun documento caricato dall'ufficio personale.</p>}
           {d.docs!.map((x) => (
             <div key={x.id} className="flex items-center gap-3 rounded-lg border bg-card p-3 text-sm">
-              <div className="mr-auto"><p className="font-medium">{x.name}</p><p className="text-xs capitalize text-muted-foreground">{x.category} · {new Date(x.created_at).toLocaleDateString("it-IT")}</p></div>
+              <div className="mr-auto min-w-0"><p className="truncate font-medium">{x.name}</p><p className="text-xs capitalize text-muted-foreground">{x.category} · {new Date(x.created_at).toLocaleDateString("it-IT")}</p></div>
               <Button size="sm" variant="outline" onClick={() => openDoc(x.path)}><Download className="mr-1 h-4 w-4" />Scarica</Button>
             </div>
           ))}
@@ -155,9 +172,9 @@ function PinForm({ has, onDone }: { has: boolean; onDone: () => void }) {
     }}>
       <p className="font-display text-lg">PIN per il tablet del locale</p>
       <p className="text-sm text-muted-foreground">{has ? "Hai già un PIN: puoi cambiarlo qui." : "Ti serve per timbrare se non hai il telefono."} Non usare date di nascita facili da indovinare.</p>
-      <div className="flex flex-wrap gap-2">
-        <Input type="password" inputMode="numeric" maxLength={4} placeholder="Nuovo PIN" className="w-32" value={a} onChange={(e) => setA(e.target.value.replace(/\D/g, ""))} />
-        <Input type="password" inputMode="numeric" maxLength={4} placeholder="Ripeti PIN" className="w-32" value={b} onChange={(e) => setB(e.target.value.replace(/\D/g, ""))} />
+      <div className="grid gap-2 sm:flex sm:flex-wrap">
+        <Input type="password" inputMode="numeric" maxLength={4} placeholder="Nuovo PIN" className="w-full sm:w-32" value={a} onChange={(e) => setA(e.target.value.replace(/\D/g, ""))} />
+        <Input type="password" inputMode="numeric" maxLength={4} placeholder="Ripeti PIN" className="w-full sm:w-32" value={b} onChange={(e) => setB(e.target.value.replace(/\D/g, ""))} />
         <Button type="submit">Salva PIN</Button>
       </div>
     </form>
