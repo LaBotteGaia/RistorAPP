@@ -17,6 +17,7 @@ const NAV = [
   { to: "/accessi", label: "Accessi esterni e inviti" },
   { to: "/archivio", label: "Archivio settimane" },
   { to: "/marcatempo", label: "Marcatempo e presenze" },
+  { to: "/paghe", label: "Report paghe" },
   { to: "/wizard", label: "Configurazione" },
 ] as const;
 

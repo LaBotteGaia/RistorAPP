@@ -123,6 +123,7 @@ function Clock({ tenant }: { tenant: Tenant }) {
               </tbody>
             </table>
           </div>
+          <ManualEntry emps={d.emps} locId={locId} onSaved={reload} />
           <h3 className="font-display text-lg">Timbrature</h3>
           {d.entries.length === 0 && <p className="text-sm text-muted-foreground">Nessuna timbratura in questa settimana.</p>}
           <div className="space-y-2">
@@ -130,6 +131,37 @@ function Clock({ tenant }: { tenant: Tenant }) {
           </div>
         </>}
       </section>
+    </div>
+  );
+}
+
+function ManualEntry({ emps, locId, onSaved }: { emps: { id: string; full_name: string }[]; locId: string; onSaved: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ emp: "", day: ymd(new Date()), a: "", b: "", note: "" });
+  if (!open) return <Button variant="outline" onClick={() => setOpen(true)}>+ Registra presenza manuale</Button>;
+  const at = (t: string) => new Date(`${f.day}T${t}`);
+  return (
+    <div className="space-y-3 rounded-xl border bg-card p-4">
+      <p className="text-sm font-semibold">Presenza manuale <span className="font-normal text-muted-foreground">— solo titolari e manager, resta tracciato chi l'ha inserita</span></p>
+      <div className="grid gap-2 sm:grid-cols-5">
+        <select className="h-9 rounded-md border bg-background px-2 text-sm" value={f.emp} onChange={(e) => setF({ ...f, emp: e.target.value })}>
+          <option value="">Persona…</option>{emps.map((e) => <option key={e.id} value={e.id}>{e.full_name}</option>)}
+        </select>
+        <Input type="date" value={f.day} onChange={(e) => setF({ ...f, day: e.target.value })} />
+        <Input type="time" aria-label="Entrata" value={f.a} onChange={(e) => setF({ ...f, a: e.target.value })} />
+        <Input type="time" aria-label="Uscita" value={f.b} onChange={(e) => setF({ ...f, b: e.target.value })} />
+        <Input placeholder="Motivo (obbligatorio)" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+      </div>
+      <div className="flex gap-2">
+        <Button disabled={!f.emp || !f.a || !f.note.trim()} onClick={async () => {
+          const inn = at(f.a); let out: Date | null = f.b ? at(f.b) : null;
+          if (out && out <= inn) out = new Date(out.getTime() + 864e5); // uscita dopo mezzanotte
+          const { error } = await supabase.rpc("manual_time_entry", { p_employee: f.emp, p_location: locId, p_in: inn.toISOString(), p_out: out?.toISOString() ?? null, p_note: f.note.trim() } as never);
+          if (error) { toast.error(error.message); return; }
+          toast.success("Presenza registrata"); setF({ ...f, a: "", b: "", note: "" }); setOpen(false); onSaved();
+        }}>Salva presenza</Button>
+        <Button variant="ghost" onClick={() => setOpen(false)}>Annulla</Button>
+      </div>
     </div>
   );
 }

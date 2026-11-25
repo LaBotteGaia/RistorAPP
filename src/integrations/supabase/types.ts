@@ -1805,6 +1805,16 @@ export type Database = {
         Args: { p_pin: string; p_token: string }
         Returns: boolean
       }
+      manual_time_entry: {
+        Args: {
+          p_employee: string
+          p_in: string
+          p_location: string
+          p_note: string
+          p_out: string
+        }
+        Returns: string
+      }
       my_contract: {
         Args: never
         Returns: {

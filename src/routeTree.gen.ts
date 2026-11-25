@@ -17,6 +17,7 @@ import { Route as FerieRouteImport } from './routes/ferie'
 import { Route as InvitoRouteImport } from './routes/invito'
 import { Route as MarcatempoRouteImport } from './routes/marcatempo'
 import { Route as MeRouteImport } from './routes/me'
+import { Route as PagheRouteImport } from './routes/paghe'
 import { Route as PersoneRouteImport } from './routes/persone'
 import { Route as PlanningRouteImport } from './routes/planning'
 import { Route as StampaRouteImport } from './routes/stampa'
@@ -64,6 +65,11 @@ const MeRoute = MeRouteImport.update({
   path: '/me',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PagheRoute = PagheRouteImport.update({
+  id: '/paghe',
+  path: '/paghe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PersoneRoute = PersoneRouteImport.update({
   id: '/persone',
   path: '/persone',
@@ -104,6 +110,7 @@ export interface FileRoutesByFullPath {
   '/invito': typeof InvitoRoute
   '/marcatempo': typeof MarcatempoRoute
   '/me': typeof MeRoute
+  '/paghe': typeof PagheRoute
   '/persone': typeof PersoneRoute
   '/planning': typeof PlanningRoute
   '/stampa': typeof StampaRoute
@@ -120,6 +127,7 @@ export interface FileRoutesByTo {
   '/invito': typeof InvitoRoute
   '/marcatempo': typeof MarcatempoRoute
   '/me': typeof MeRoute
+  '/paghe': typeof PagheRoute
   '/persone': typeof PersoneRoute
   '/planning': typeof PlanningRoute
   '/stampa': typeof StampaRoute
@@ -137,6 +145,7 @@ export interface FileRoutesById {
   '/invito': typeof InvitoRoute
   '/marcatempo': typeof MarcatempoRoute
   '/me': typeof MeRoute
+  '/paghe': typeof PagheRoute
   '/persone': typeof PersoneRoute
   '/planning': typeof PlanningRoute
   '/stampa': typeof StampaRoute
@@ -155,6 +164,7 @@ export interface FileRouteTypes {
     | '/invito'
     | '/marcatempo'
     | '/me'
+    | '/paghe'
     | '/persone'
     | '/planning'
     | '/stampa'
@@ -171,6 +181,7 @@ export interface FileRouteTypes {
     | '/invito'
     | '/marcatempo'
     | '/me'
+    | '/paghe'
     | '/persone'
     | '/planning'
     | '/stampa'
@@ -187,6 +198,7 @@ export interface FileRouteTypes {
     | '/invito'
     | '/marcatempo'
     | '/me'
+    | '/paghe'
     | '/persone'
     | '/planning'
     | '/stampa'
@@ -204,6 +216,7 @@ export interface RootRouteChildren {
   InvitoRoute: typeof InvitoRoute
   MarcatempoRoute: typeof MarcatempoRoute
   MeRoute: typeof MeRoute
+  PagheRoute: typeof PagheRoute
   PersoneRoute: typeof PersoneRoute
   PlanningRoute: typeof PlanningRoute
   StampaRoute: typeof StampaRoute
@@ -270,6 +283,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/paghe': {
+      id: '/paghe'
+      path: '/paghe'
+      fullPath: '/paghe'
+      preLoaderRoute: typeof PagheRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/persone': {
       id: '/persone'
       path: '/persone'
@@ -324,6 +344,7 @@ const rootRouteChildren: RootRouteChildren = {
   InvitoRoute: InvitoRoute,
   MarcatempoRoute: MarcatempoRoute,
   MeRoute: MeRoute,
+  PagheRoute: PagheRoute,
   PersoneRoute: PersoneRoute,
   PlanningRoute: PlanningRoute,
   StampaRoute: StampaRoute,
