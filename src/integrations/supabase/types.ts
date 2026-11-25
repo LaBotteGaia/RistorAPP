@@ -507,30 +507,42 @@ export type Database = {
       employment_contracts: {
         Row: {
           bypass_hour_limits: boolean
+          ccnl_level: string | null
           employee_id: string
+          hired_on: string | null
           hourly_pay_cents: number | null
           id: string
+          job_title: string | null
           kind: Database["public"]["Enums"]["contract_kind"]
+          payroll_code: string | null
           tenant_id: string
           valid_period: unknown
           weekly_contract_minutes: number | null
         }
         Insert: {
           bypass_hour_limits?: boolean
+          ccnl_level?: string | null
           employee_id: string
+          hired_on?: string | null
           hourly_pay_cents?: number | null
           id?: string
+          job_title?: string | null
           kind: Database["public"]["Enums"]["contract_kind"]
+          payroll_code?: string | null
           tenant_id: string
           valid_period: unknown
           weekly_contract_minutes?: number | null
         }
         Update: {
           bypass_hour_limits?: boolean
+          ccnl_level?: string | null
           employee_id?: string
+          hired_on?: string | null
           hourly_pay_cents?: number | null
           id?: string
+          job_title?: string | null
           kind?: Database["public"]["Enums"]["contract_kind"]
+          payroll_code?: string | null
           tenant_id?: string
           valid_period?: unknown
           weekly_contract_minutes?: number | null

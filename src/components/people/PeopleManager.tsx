@@ -17,7 +17,7 @@ type Emp = { id: string; full_name: string; email: string | null; exempt_from_cl
 type Loc = { id: string; name: string };
 type Role = { id: string; name: string; location_id: string; departments: { name: string } | null };
 type CP = { id: string; name: string; code: string; max_weekly_minutes: number | null };
-type Contract = { id: string; employee_id: string; kind: string; weekly_contract_minutes: number | null };
+type Contract = { id: string; employee_id: string; kind: string; weekly_contract_minutes: number | null; job_title: string | null; ccnl_level: string | null; hired_on: string | null };
 type Link = { employee_id: string; location_id?: string; role_id?: string; is_primary?: boolean; level?: number };
 type Ledger = { employee_id: string; leave_kind: string; amount_centihours: number };
 type Pref = { employee_id: string; weekday: number; window_code: string; pref: string };
@@ -42,7 +42,7 @@ export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: stri
         must(supabase.from("employee_locations").select("employee_id,location_id").eq("tenant_id", tenantId)),
         must(supabase.from("employee_roles").select("employee_id,role_id,is_primary,level").eq("tenant_id", tenantId)),
         must(supabase.from("leave_ledger").select("employee_id,leave_kind,amount_centihours").eq("tenant_id", tenantId).eq("vacation_year", year)),
-        must(supabase.from("employment_contracts").select("id,employee_id,kind,weekly_contract_minutes").eq("tenant_id", tenantId)),
+        must(supabase.from("employment_contracts").select("id,employee_id,kind,weekly_contract_minutes,job_title,ccnl_level,hired_on").eq("tenant_id", tenantId)),
         must(supabase.from("employee_service_prefs").select("employee_id,weekday,window_code,pref").eq("tenant_id", tenantId)),
         must(supabase.from("service_windows").select("code,label,sort_order").eq("tenant_id", tenantId).order("sort_order")),
       ]);
@@ -99,7 +99,7 @@ export function PeopleManager({ tenantId, vacationStartMonth }: { tenantId: stri
                 <span className="text-sm text-muted-foreground">{role ? role.name : "Nessuna mansione"}</span>
                 {x.user_id ? <span className="rounded-full bg-primary/10 px-2 text-xs leading-5 text-primary">App attiva</span> : null}
                 {x.exempt_from_clock ? <span className="rounded-full bg-muted px-2 text-xs leading-5">Forfait</span> : null}
-                <span className="ml-auto text-sm text-muted-foreground">{CONTRACT_KINDS.find((k) => k.value === ct?.kind)?.label}{ct?.weekly_contract_minutes != null && ` · ${fmtH(ct.weekly_contract_minutes * 100 / 60)} h`}{!x.active && " · non attivo"}</span>
+                <span className="ml-auto text-sm text-muted-foreground">{CONTRACT_KINDS.find((k) => k.value === ct?.kind)?.label}{ct?.weekly_contract_minutes != null && ` · ${fmtH(ct.weekly_contract_minutes * 100 / 60)} h`}{!x.active && " · non attivo"}{ct?.job_title && <span className="block text-xs">{ct.job_title}{ct.ccnl_level && ` · liv. ${ct.ccnl_level}`}{ct.hired_on && ` · dal ${ct.hired_on.split("-").reverse().join("/")}`}</span>}</span>
               </button>
             </li>
           );

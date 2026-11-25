@@ -1,0 +1,1 @@
+ALTER TABLE public.employment_contracts ADD COLUMN IF NOT EXISTS job_title text, ADD COLUMN IF NOT EXISTS ccnl_level text, ADD COLUMN IF NOT EXISTS hired_on date, ADD COLUMN IF NOT EXISTS payroll_code text;

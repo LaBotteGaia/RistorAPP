@@ -183,6 +183,13 @@
       "when": 1795600277824,
       "tag": "0025_manual_time_entry",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795601700131,
+      "tag": "0026_contract_ccnl_fields",
+      "breakpoints": true
     }
   ]
 }
