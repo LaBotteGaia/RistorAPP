@@ -819,6 +819,8 @@ export type Database = {
           kind: Database["public"]["Enums"]["location_kind"]
           kiosk_pin_hash: string | null
           name: string
+          patron_day: string | null
+          patron_name: string | null
           schedule_rules: Json
           tenant_id: string
         }
@@ -832,6 +834,8 @@ export type Database = {
           kind?: Database["public"]["Enums"]["location_kind"]
           kiosk_pin_hash?: string | null
           name: string
+          patron_day?: string | null
+          patron_name?: string | null
           schedule_rules?: Json
           tenant_id: string
         }
@@ -845,6 +849,8 @@ export type Database = {
           kind?: Database["public"]["Enums"]["location_kind"]
           kiosk_pin_hash?: string | null
           name?: string
+          patron_day?: string | null
+          patron_name?: string | null
           schedule_rules?: Json
           tenant_id?: string
         }

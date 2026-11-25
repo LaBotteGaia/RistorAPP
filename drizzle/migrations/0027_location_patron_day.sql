@@ -1,0 +1,1 @@
+ALTER TABLE public.locations ADD COLUMN patron_day text CHECK (patron_day ~ '^\d{2}-\d{2}$'), ADD COLUMN patron_name text;

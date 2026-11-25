@@ -55,14 +55,14 @@ export function StepGroup({ tenant, onDone }: { tenant: Tenant | null; onDone: (
   );
 }
 
-type Loc = { id: string; name: string; address: string | null; kind: LocationKind };
+type Loc = { id: string; name: string; address: string | null; kind: LocationKind; patron_day: string | null; patron_name: string | null };
 type Period = { id: string; location_id: string; label: string; starts_on: string; ends_on: string; day_rollover: string };
 
 function Locations({ tenantId, onDone }: { tenantId: string; onDone: () => void }) {
   const qc = useQueryClient();
   const locsQ = useQuery({
     queryKey: ["locations", tenantId],
-    queryFn: () => must(supabase.from("locations").select("id,name,address,kind").eq("tenant_id", tenantId).order("created_at")) as Promise<Loc[]>,
+    queryFn: () => must(supabase.from("locations").select("id,name,address,kind,patron_day,patron_name").eq("tenant_id", tenantId).order("created_at")) as Promise<Loc[]>,
   });
   const periodsQ = useQuery({
     queryKey: ["rollover", tenantId],
@@ -95,6 +95,7 @@ function Locations({ tenantId, onDone }: { tenantId: string; onDone: () => void 
               </div>
               <Button variant="ghost" size="icon" aria-label={`Elimina ${l.name}`} onClick={() => delLoc(l.id)}><Trash2 className="h-4 w-4" /></Button>
             </div>
+            <Patron loc={l} onSaved={refresh} />
             <Periods tenantId={tenantId} locationId={l.id} periods={(periodsQ.data ?? []).filter((p) => p.location_id === l.id)} />
           </div>
         ))}
@@ -149,6 +150,31 @@ function Periods({ tenantId, locationId, periods }: { tenantId: string; location
         <Input aria-label="Al" type="date" value={p.ends_on} onChange={(e) => setP({ ...p, ends_on: e.target.value })} />
         <Input aria-label="Fine giornata" type="time" value={p.day_rollover} onChange={(e) => setP({ ...p, day_rollover: e.target.value })} />
         <Button variant="secondary" onClick={add}>Aggiungi periodo</Button>
+      </div>
+    </div>
+  );
+}
+
+function Patron({ loc, onSaved }: { loc: Loc; onSaved: () => void }) {
+  const [date, setDate] = useState(loc.patron_day ? `2026-${loc.patron_day}` : "");
+  const [nm, setNm] = useState(loc.patron_name ?? "");
+  async function save(clear = false) {
+    try {
+      await must(supabase.from("locations").update(clear ? { patron_day: null, patron_name: null } : { patron_day: date ? date.slice(5) : null, patron_name: nm || null }).eq("id", loc.id));
+      if (clear) { setDate(""); setNm(""); }
+      toast.success("Patrono salvato"); onSaved();
+    } catch (e) { toast.error((e as Error).message); }
+  }
+  const shown = loc.patron_day ? new Date(`2026-${loc.patron_day}T12:00`).toLocaleDateString("it-IT", { day: "numeric", month: "long" }) : null;
+  return (
+    <div className="mt-4 border-t pt-3">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Santo patrono locale</p>
+      <p className="mt-1 text-sm">{shown ? <span className="rounded-md bg-primary/10 px-2 py-0.5 font-medium text-primary">{loc.patron_name ? `${loc.patron_name} · ` : ""}{shown}</span> : <span className="text-muted-foreground">Non impostato: nel Report paghe valgono solo i festivi nazionali.</span>}</p>
+      <div className="mt-2 grid gap-2 md:grid-cols-[1fr_170px_auto_auto]">
+        <Input aria-label="Nome del patrono" placeholder="San Giovanni Battista" value={nm} onChange={(e) => setNm(e.target.value)} />
+        <Input aria-label="Data del patrono" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        <Button variant="secondary" disabled={!date} onClick={() => save()}>Salva patrono</Button>
+        {loc.patron_day && <Button variant="ghost" onClick={() => save(true)}>Rimuovi</Button>}
       </div>
     </div>
   );

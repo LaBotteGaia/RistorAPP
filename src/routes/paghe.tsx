@@ -26,7 +26,7 @@ const dayOf = (iso: string) => ymd(new Date(iso));
 const hhmm = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) : "");
 const COLS: { k: keyof PayRow; l: string }[] = [
   { k: "worked", l: "Ore Lavorate" }, { k: "ferie", l: "Ore Ferie" }, { k: "permessi", l: "Ore Permessi" }, { k: "malattia", l: "Ore Malattia" },
-  { k: "domenica", l: "Ore Domenica" }, { k: "festivi", l: "Ore Festivi infrasett." },
+  { k: "domenica", l: "Ore Domenica" }, { k: "festivi", l: "Ore Festivi infrasett." }, { k: "festiviDomenica", l: "Ore Festivi di domenica" },
   { k: "assenze", l: "Assenze" }, { k: "paid", l: "Tot Ore retribuite" }, { k: "permessiDaPagare", l: "Ore permessi da pagare" },
 ];
 
@@ -37,13 +37,16 @@ function Paghe({ tenant }: { tenant: Tenant }) {
     queryKey: ["paghe", tenant.id, ymd(month)],
     queryFn: async () => {
       const wkFrom = new Date(month); wkFrom.setDate(wkFrom.getDate() - 7);
-      const [emps, roles, entries, changes, leaves] = await Promise.all([
+      const [emps, roles, rawEntries, changes, leaves, locs] = await Promise.all([
         must(supabase.from("employees").select("id,full_name,active").eq("tenant_id", tenant.id).order("full_name")),
         must(supabase.from("employee_roles").select("employee_id,is_primary,level,roles(departments(name))").eq("tenant_id", tenant.id)),
-        must(supabase.from("time_entries").select("employee_id,clock_in,clock_out").eq("tenant_id", tenant.id).gte("clock_in", month.toISOString()).lt("clock_in", next.toISOString()).order("clock_in")),
+        must(supabase.from("time_entries").select("employee_id,clock_in,clock_out,location_id").eq("tenant_id", tenant.id).gte("clock_in", month.toISOString()).lt("clock_in", next.toISOString()).order("clock_in")),
         must(supabase.from("shift_changes").select("reason,before_row").eq("tenant_id", tenant.id).gte("week_start", ymd(wkFrom)).lt("week_start", ymd(next))),
         must(supabase.from("leave_requests").select("employee_id,kind,start_date,end_date,debit_centihours").eq("tenant_id", tenant.id).eq("status", "agreed").lte("start_date", ymd(new Date(+next - 864e5))).gte("end_date", ymd(month))),
+        must(supabase.from("locations").select("id,patron_day").eq("tenant_id", tenant.id)),
       ]);
+      const pat = new Map(locs.map((l) => [l.id, l.patron_day]));
+      const entries = rawEntries.map((e) => ({ ...e, patron: pat.get(e.location_id) ?? null }));
       return { emps, roles, entries, changes, leaves };
     },
   });
@@ -128,12 +131,12 @@ function Paghe({ tenant }: { tenant: Tenant }) {
       put(row, 0, { t: "s", v: name(r.employee_id) });
       const hm = (k: keyof PayRow) => parseHM(val(r, k)) / 1440;
       put(row, 1, { t: "n", f: link[r.employee_id] ?? "0", z: H });
-      (["ferie", "permessi", "malattia", "domenica", "festivi"] as const).forEach((k, j) => put(row, 2 + j, { t: "n", v: hm(k), z: H }));
-      put(row, 7, { t: "n", v: Number(val(r, "assenze")) || 0 });
-      put(row, 8, { t: "n", f: `B${n}+C${n}+D${n}+E${n}`, z: H });
-      put(row, 9, { t: "n", v: hm("permessiDaPagare"), z: H });
+      (["ferie", "permessi", "malattia", "domenica", "festivi", "festiviDomenica"] as const).forEach((k, j) => put(row, 2 + j, { t: "n", v: hm(k), z: H }));
+      put(row, 8, { t: "n", v: Number(val(r, "assenze")) || 0 });
+      put(row, 9, { t: "n", f: `B${n}+C${n}+D${n}+E${n}`, z: H });
+      put(row, 10, { t: "n", v: hm("permessiDaPagare"), z: H });
     });
-    rep["!ref"] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: ordered.length, c: 9 } });
+    rep["!ref"] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: ordered.length, c: 10 } });
     rep["!cols"] = [{ wch: 24 }, ...COLS.map(() => ({ wch: 14 }))];
     XLSX.utils.book_append_sheet(wb, rep as never, "Report");
     XLSX.writeFile(wb, `Conteggio_ore_mensili_dipendenti_${label.replace(/\s+/g, "_")}.xlsx`, { cellDates: true });
@@ -150,18 +153,18 @@ function Paghe({ tenant }: { tenant: Tenant }) {
           <Button onClick={exportXlsx} disabled={!data}><FileSpreadsheet className="mr-1.5 h-4 w-4" />Scarica Excel</Button>
         </div>
       </div>
-      <p className="text-sm text-muted-foreground print:hidden">Ore in formato ore:minuti (6:30 = sei ore e mezza). Domeniche e festivi infrasettimanali sono già compresi nelle ore lavorate. Puoi correggere ogni cella prima di scaricare: le modifiche valgono solo per il file, le presenze restano invariate. L'Excel contiene un foglio per reparto con le timbrature giornaliere e il foglio Report.</p>
+      <p className="text-sm text-muted-foreground print:hidden">Ore in formato ore:minuti (6:30 = sei ore e mezza). Domeniche, festivi infrasettimanali e festivi di domenica (es. 4 ottobre 2026) sono colonne separate, già comprese nelle ore lavorate. Il patrono si imposta per ogni locale in Configurazione. Puoi correggere ogni cella prima di scaricare: le modifiche valgono solo per il file, le presenze restano invariate. L'Excel contiene un foglio per reparto con le timbrature giornaliere e il foglio Report.</p>
       <h2 className="hidden text-lg font-semibold capitalize print:block">{tenant.name} — Report ore {label}</h2>
       {!data ? <p className="text-muted-foreground">Caricamento…</p> : (
         <div className="overflow-x-auto rounded-xl border bg-card print:border-0">
           <table className="w-full text-sm">
-            <thead><tr className="border-b text-left text-muted-foreground"><th className="p-2">Dipendente</th>{COLS.map((c) => <th key={c.k} className="p-2 text-right">{c.l}</th>)}</tr></thead>
+            <thead><tr className="border-b text-left text-muted-foreground"><th className="p-2">Dipendente</th>{COLS.map((c) => <th key={c.k} className={`p-2 text-right ${c.k === "festiviDomenica" ? "bg-primary/10 text-primary" : ""}`}>{c.l}</th>)}</tr></thead>
             <tbody>
               {data.rows.map((r) => (
                 <tr key={r.employee_id} className="border-b last:border-0">
                   <td className="p-2 font-medium">{name(r.employee_id)}</td>
                   {COLS.map((c) => (
-                    <td key={c.k} className="p-1 text-right">
+                    <td key={c.k} className={`p-1 text-right ${c.k === "festiviDomenica" ? "bg-primary/10" : ""}`}>
                       <Input className="ml-auto h-8 w-20 text-right tabular-nums print:border-0 print:p-0" inputMode="text" value={val(r, c.k)} onChange={(e) => set(r.employee_id, c.k, e.target.value)} />
                     </td>
                   ))}
