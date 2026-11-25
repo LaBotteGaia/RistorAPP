@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, FileSpreadsheet, Printer } from "lucide-reac
 import { AppShell } from "@/components/app/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { must } from "@/lib/db";
-import { buildPayroll, dailyPairs, decH, type PAbsence, type PayRow } from "@/lib/payroll";
+import { buildPayroll, dailyPairs, fmtHM, parseHM, type PAbsence, type PayRow } from "@/lib/payroll";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { Tenant } from "@/routes/wizard";
@@ -26,6 +26,7 @@ const dayOf = (iso: string) => ymd(new Date(iso));
 const hhmm = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) : "");
 const COLS: { k: keyof PayRow; l: string }[] = [
   { k: "worked", l: "Ore Lavorate" }, { k: "ferie", l: "Ore Ferie" }, { k: "permessi", l: "Ore Permessi" }, { k: "malattia", l: "Ore Malattia" },
+  { k: "domenica", l: "Ore Domenica" }, { k: "festivi", l: "Ore Festivi infrasett." },
   { k: "assenze", l: "Assenze" }, { k: "paid", l: "Tot Ore retribuite" }, { k: "permessiDaPagare", l: "Ore permessi da pagare" },
 ];
 
@@ -76,7 +77,7 @@ function Paghe({ tenant }: { tenant: Tenant }) {
   // valori modificabili (in ore decimali), ripartono dai calcolati quando cambia il mese
   const [edit, setEdit] = useState<Record<string, Record<string, string>>>({});
   useEffect(() => { setEdit({}); }, [month]);
-  const val = (r: PayRow, k: keyof PayRow) => edit[r.employee_id]?.[k] ?? String(k === "assenze" ? r[k] : decH(r[k] as number));
+  const val = (r: PayRow, k: keyof PayRow) => edit[r.employee_id]?.[k] ?? String(k === "assenze" ? r[k] : fmtHM(r[k] as number));
   const set = (id: string, k: string, v: string) => setEdit((s) => ({ ...s, [id]: { ...s[id], [k]: v } }));
   const name = (id: string) => data?.emps.find((e) => e.id === id)?.full_name ?? "";
   const label = month.toLocaleDateString("it-IT", { month: "long", year: "numeric" });
@@ -125,14 +126,14 @@ function Paghe({ tenant }: { tenant: Tenant }) {
     ordered.forEach((r, i) => {
       const row = i + 1, n = row + 1;
       put(row, 0, { t: "s", v: name(r.employee_id) });
-      const num = (k: keyof PayRow) => Number(val(r, k).replace(",", ".")) || 0;
+      const hm = (k: keyof PayRow) => parseHM(val(r, k)) / 1440;
       put(row, 1, { t: "n", f: link[r.employee_id] ?? "0", z: H });
-      (["ferie", "permessi", "malattia"] as const).forEach((k, j) => put(row, 2 + j, { t: "n", v: num(k) / 24, z: H }));
-      put(row, 5, { t: "n", v: num("assenze") });
-      put(row, 6, { t: "n", f: `B${n}+C${n}+D${n}+E${n}`, z: H });
-      put(row, 7, { t: "n", v: num("permessiDaPagare") / 24, z: H });
+      (["ferie", "permessi", "malattia", "domenica", "festivi"] as const).forEach((k, j) => put(row, 2 + j, { t: "n", v: hm(k), z: H }));
+      put(row, 7, { t: "n", v: Number(val(r, "assenze")) || 0 });
+      put(row, 8, { t: "n", f: `B${n}+C${n}+D${n}+E${n}`, z: H });
+      put(row, 9, { t: "n", v: hm("permessiDaPagare"), z: H });
     });
-    rep["!ref"] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: ordered.length, c: 7 } });
+    rep["!ref"] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: ordered.length, c: 9 } });
     rep["!cols"] = [{ wch: 24 }, ...COLS.map(() => ({ wch: 14 }))];
     XLSX.utils.book_append_sheet(wb, rep as never, "Report");
     XLSX.writeFile(wb, `Conteggio_ore_mensili_dipendenti_${label.replace(/\s+/g, "_")}.xlsx`, { cellDates: true });
@@ -149,7 +150,7 @@ function Paghe({ tenant }: { tenant: Tenant }) {
           <Button onClick={exportXlsx} disabled={!data}><FileSpreadsheet className="mr-1.5 h-4 w-4" />Scarica Excel</Button>
         </div>
       </div>
-      <p className="text-sm text-muted-foreground print:hidden">Ore in formato decimale (6,5 = sei ore e mezza). Puoi correggere ogni cella prima di scaricare: le modifiche valgono solo per il file, le presenze restano invariate. L'Excel contiene un foglio per reparto con le timbrature giornaliere e il foglio Report.</p>
+      <p className="text-sm text-muted-foreground print:hidden">Ore in formato ore:minuti (6:30 = sei ore e mezza). Domeniche e festivi infrasettimanali sono già compresi nelle ore lavorate. Puoi correggere ogni cella prima di scaricare: le modifiche valgono solo per il file, le presenze restano invariate. L'Excel contiene un foglio per reparto con le timbrature giornaliere e il foglio Report.</p>
       <h2 className="hidden text-lg font-semibold capitalize print:block">{tenant.name} — Report ore {label}</h2>
       {!data ? <p className="text-muted-foreground">Caricamento…</p> : (
         <div className="overflow-x-auto rounded-xl border bg-card print:border-0">
@@ -161,7 +162,7 @@ function Paghe({ tenant }: { tenant: Tenant }) {
                   <td className="p-2 font-medium">{name(r.employee_id)}</td>
                   {COLS.map((c) => (
                     <td key={c.k} className="p-1 text-right">
-                      <Input className="ml-auto h-8 w-20 text-right tabular-nums print:border-0 print:p-0" inputMode="decimal" value={val(r, c.k)} onChange={(e) => set(r.employee_id, c.k, e.target.value)} />
+                      <Input className="ml-auto h-8 w-20 text-right tabular-nums print:border-0 print:p-0" inputMode="text" value={val(r, c.k)} onChange={(e) => set(r.employee_id, c.k, e.target.value)} />
                     </td>
                   ))}
                 </tr>

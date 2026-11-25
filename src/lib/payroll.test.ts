@@ -20,3 +20,17 @@ describe("report paghe", () => {
     expect(d!.total).toBe(600);
   });
 });
+
+import { italianHolidays, fmtHM, parseHM, buildPayroll as bp } from "./payroll";
+describe("domeniche e festivi", () => {
+  it("Pasquetta 2026 è il 6 aprile", () => expect(italianHolidays(2026).has("2026-04-06")).toBe(true));
+  it("separa ore domenicali e festivi infrasettimanali", () => {
+    const e = (d: string, a: string, b: string) => ({ employee_id: "x", clock_in: new Date(`${d}T${a}`).toISOString(), clock_out: new Date(`${d}T${b}`).toISOString() });
+    // dom 1/11/2026 = Ognissanti di domenica → conta come domenica; mar 8/12 = festivo; lun 9/11 feriale
+    const [r] = bp(["x"], [e("2026-11-01", "09:00", "15:00"), e("2026-12-08", "18:00", "23:30"), e("2026-11-09", "09:00", "12:00")], []);
+    expect(r!.domenica).toBe(360);
+    expect(r!.festivi).toBe(330);
+    expect(r!.worked).toBe(870);
+  });
+  it("formato ore:minuti", () => { expect(fmtHM(870)).toBe("14:30"); expect(parseHM("14:30")).toBe(870); expect(parseHM("6,5")).toBe(390); });
+});
