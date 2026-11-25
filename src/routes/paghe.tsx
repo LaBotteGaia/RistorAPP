@@ -63,7 +63,8 @@ function Paghe({ tenant }: { tenant: Tenant }) {
       const inMonth = days.filter((d) => d >= l.start_date && d <= l.end_date);
       inMonth.forEach((d) => abs.push({ employee_id: l.employee_id, date: d, reason: l.kind === "ferie" ? "ferie" : "permesso", minutes: Math.round((l.debit_centihours * 0.6) / total) }));
     }
-    const active = emps.filter((e) => e.active || entries.some((x) => x.employee_id === e.id) || abs.some((a) => a.employee_id === e.id));
+    // solo chi ha effettivamente lavorato nel mese
+    const active = emps.filter((e) => entries.some((x) => x.employee_id === e.id));
     const rows = buildPayroll(active.map((e) => e.id), entries, abs);
     const dept = (id: string) => {
       const r = roles.filter((x) => x.employee_id === id).sort((a, b) => Number(b.is_primary) - Number(a.is_primary) || a.level - b.level)[0];
@@ -83,28 +84,58 @@ function Paghe({ tenant }: { tenant: Tenant }) {
   const exportXlsx = async () => {
     if (!data) return;
     const XLSX = await import("xlsx");
+    const T = "[$-F400]h:mm:ss\\ AM/PM", H = "[h]:mm";
+    const frac = (iso: string | null | undefined) => { if (!iso) return null; const d = new Date(iso); return (d.getHours() * 60 + d.getMinutes()) / 1440; };
     const wb = XLSX.utils.book_new();
-    const depts = [...new Set(data.emps.map((e) => data.dept(e.id)))];
+    const order = ["Cucina", "Sala"];
+    const depts = [...new Set(data.emps.map((e) => data.dept(e.id)))].sort((x, y) => (order.indexOf(x) + 99) % 99 - (order.indexOf(y) + 99) % 99);
+    const link: Record<string, string> = {};
     for (const dp of depts) {
+      const ws: Record<string, unknown> = {};
+      const sn = dp.slice(0, 31);
+      const put = (r: number, c: number, cell: Record<string, unknown>) => { ws[XLSX.utils.encode_cell({ r, c })] = cell; };
       const people = data.emps.filter((e) => data.dept(e.id) === dp);
-      const aoa: (string | number)[][] = [[], [], []];
+      const last = days.length + 3; // riga (0-based) del totale
       people.forEach((p, i) => {
         const c = i * 6;
-        aoa[0]![c + 1] = "Dipendente"; aoa[1]![c + 1] = p.full_name;
-        ["Data", "Entrata 1", "Uscita 1", "Entrata 2", "Uscita 2", "Totale ore"].forEach((h, j) => { aoa[2]![c + j] = h; });
-        dailyPairs(data.entries.filter((x) => x.employee_id === p.id), days, dayOf).forEach((d, r) => {
-          const row = (aoa[3 + r] ??= []);
-          row[c] = new Date(d.date).toLocaleDateString("it-IT");
-          row[c + 1] = hhmm(d.pairs[0]?.clock_in); row[c + 2] = hhmm(d.pairs[0]?.clock_out);
-          row[c + 3] = hhmm(d.pairs[1]?.clock_in); row[c + 4] = hhmm(d.pairs[1]?.clock_out);
-          row[c + 5] = d.total ? decH(d.total) : "";
+        put(0, c + 1, { t: "s", v: "Dipendente" }); put(1, c + 1, { t: "s", v: p.full_name });
+        ["Data", "Entrata 1", "Uscita 1", "Entrata 2", "Uscita 2", "Totale ore"].forEach((h, j) => put(2, c + j, { t: "s", v: h }));
+        const pairs = dailyPairs(data.entries.filter((x) => x.employee_id === p.id), days, dayOf);
+        days.forEach((d, r) => {
+          const row = r + 3, [y, m, dd] = d.split("-").map(Number);
+          put(row, c, { t: "d", v: new Date(Date.UTC(y!, m! - 1, dd!)), z: "dd/mm/yy" });
+          const pr = pairs[r]?.pairs ?? [];
+          [pr[0]?.clock_in, pr[0]?.clock_out, pr[1]?.clock_in, pr[1]?.clock_out].forEach((v, j) => { const f = frac(v); if (f !== null) put(row, c + 1 + j, { t: "n", v: f, z: T }); });
+          const A = (k: number) => XLSX.utils.encode_cell({ r: row, c: c + k });
+          put(row, c + 5, { t: "n", f: `MOD(${A(2)}-${A(1)},1)+MOD(${A(4)}-${A(3)},1)`, z: T });
         });
+        const col = XLSX.utils.encode_col(c + 5);
+        put(last, c, { t: "s", v: "Tot Mensile" });
+        put(last, c + 5, { t: "n", f: `SUM(${col}4:${col}${last})`, z: H });
+        link[p.id] = `'${sn}'!${col}${last + 1}`;
       });
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa.map((r) => Array.from(r, (v) => v ?? ""))), dp.slice(0, 31));
+      ws["!ref"] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: last, c: Math.max(people.length * 6 - 1, 5) } });
+      ws["!cols"] = Array.from({ length: people.length * 6 }, (_, k) => ({ wch: k % 6 === 0 ? 10 : 9 }));
+      XLSX.utils.book_append_sheet(wb, ws as never, sn);
     }
-    const rep = [["Dipendente", ...COLS.map((c) => c.l)], ...data.rows.map((r) => [name(r.employee_id), ...COLS.map((c) => Number(val(r, c.k).replace(",", ".")) || 0)])];
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rep), "Report");
-    XLSX.writeFile(wb, `Conteggio_ore_mensili_dipendenti_${label.replace(/\s+/g, "_")}.xlsx`);
+    const rep: Record<string, unknown> = {};
+    const put = (r: number, c: number, cell: Record<string, unknown>) => { rep[XLSX.utils.encode_cell({ r, c })] = cell; };
+    put(0, 0, { t: "s", v: "Dipendente" }); COLS.forEach((c, j) => put(0, j + 1, { t: "s", v: c.l }));
+    const ordered = depts.flatMap((dp) => data.rows.filter((r) => data.dept(r.employee_id) === dp));
+    ordered.forEach((r, i) => {
+      const row = i + 1, n = row + 1;
+      put(row, 0, { t: "s", v: name(r.employee_id) });
+      const num = (k: keyof PayRow) => Number(val(r, k).replace(",", ".")) || 0;
+      put(row, 1, { t: "n", f: link[r.employee_id] ?? "0", z: H });
+      (["ferie", "permessi", "malattia"] as const).forEach((k, j) => put(row, 2 + j, { t: "n", v: num(k) / 24, z: H }));
+      put(row, 5, { t: "n", v: num("assenze") });
+      put(row, 6, { t: "n", f: `B${n}+C${n}+D${n}+E${n}`, z: H });
+      put(row, 7, { t: "n", v: num("permessiDaPagare") / 24, z: H });
+    });
+    rep["!ref"] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: ordered.length, c: 7 } });
+    rep["!cols"] = [{ wch: 24 }, ...COLS.map(() => ({ wch: 14 }))];
+    XLSX.utils.book_append_sheet(wb, rep as never, "Report");
+    XLSX.writeFile(wb, `Conteggio_ore_mensili_dipendenti_${label.replace(/\s+/g, "_")}.xlsx`, { cellDates: true });
   };
 
   return (
