@@ -5,6 +5,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { must } from "@/lib/db";
 import { LOCATION_KINDS, type LocationKind } from "@/lib/presets";
+import { suggestPatron } from "@/lib/patrons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -69,6 +70,7 @@ function Locations({ tenantId, onDone }: { tenantId: string; onDone: () => void 
     queryFn: () => must(supabase.from("rollover_periods").select("id,location_id,label,starts_on,ends_on,day_rollover").eq("tenant_id", tenantId).order("starts_on")) as Promise<Period[]>,
   });
   const [n, setN] = useState({ name: "", address: "", kind: "pubblico_esercizio" as LocationKind });
+  const newPatron = suggestPatron(n.address);
   const refresh = () => qc.invalidateQueries({ queryKey: ["locations", tenantId] });
 
   async function addLoc() {
@@ -109,6 +111,7 @@ function Locations({ tenantId, onDone }: { tenantId: string; onDone: () => void 
             </Select></div>
           <Button onClick={addLoc}><Plus className="mr-1 h-4 w-4" />Aggiungi</Button>
         </div>
+        {newPatron && <p className="text-sm text-primary">{newPatron.city} · {newPatron.name} · {new Date(`2026-${newPatron.day}T12:00`).toLocaleDateString("it-IT", { day: "numeric", month: "long" })}</p>}
       </div>
       <div className="mt-6 flex justify-end">
         <Button disabled={locs.length === 0} onClick={onDone}>Salva e continua</Button>
@@ -156,8 +159,15 @@ function Periods({ tenantId, locationId, periods }: { tenantId: string; location
 }
 
 function Patron({ loc, onSaved }: { loc: Loc; onSaved: () => void }) {
-  const [date, setDate] = useState(loc.patron_day ? `2026-${loc.patron_day}` : "");
-  const [nm, setNm] = useState(loc.patron_name ?? "");
+  const suggestion = suggestPatron(loc.address);
+  const suggestedDay = suggestion?.day ?? "";
+  const suggestedName = suggestion?.name ?? "";
+  const [date, setDate] = useState("");
+  const [nm, setNm] = useState("");
+  useEffect(() => {
+    setDate(loc.patron_day ? `2026-${loc.patron_day}` : suggestedDay ? `2026-${suggestedDay}` : "");
+    setNm(loc.patron_name ?? (!loc.patron_day || loc.patron_day === suggestedDay ? suggestedName : ""));
+  }, [loc.id, loc.patron_day, loc.patron_name, suggestedDay, suggestedName]);
   async function save(clear = false) {
     try {
       await must(supabase.from("locations").update(clear ? { patron_day: null, patron_name: null } : { patron_day: date ? date.slice(5) : null, patron_name: nm || null }).eq("id", loc.id));
@@ -170,6 +180,12 @@ function Patron({ loc, onSaved }: { loc: Loc; onSaved: () => void }) {
     <div className="mt-4 border-t pt-3">
       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Santo patrono locale</p>
       <p className="mt-1 text-sm">{shown ? <span className="rounded-md bg-primary/10 px-2 py-0.5 font-medium text-primary">{loc.patron_name ? `${loc.patron_name} · ` : ""}{shown}</span> : <span className="text-muted-foreground">Non impostato: nel Report paghe valgono solo i festivi nazionali.</span>}</p>
+      {suggestion && (!loc.patron_day || !loc.patron_name || loc.patron_day !== suggestion.day || loc.patron_name !== suggestion.name) && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted-foreground">{suggestion.city} · {suggestion.name} · {new Date(`2026-${suggestion.day}T12:00`).toLocaleDateString("it-IT", { day: "numeric", month: "long" })}</span>
+          <Button variant="ghost" size="sm" onClick={() => { setDate(`2026-${suggestion.day}`); setNm(suggestion.name); }}>Usa suggerimento</Button>
+        </div>
+      )}
       <div className="mt-2 grid gap-2 md:grid-cols-[1fr_170px_auto_auto]">
         <Input aria-label="Nome del patrono" placeholder="San Giovanni Battista" value={nm} onChange={(e) => setNm(e.target.value)} />
         <Input aria-label="Data del patrono" type="date" value={date} onChange={(e) => setDate(e.target.value)} />

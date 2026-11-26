@@ -30,6 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
+- Patron suggestions use a browser-safe, sourced fixed-date municipality registry and terminal address matching; persistence remains an explicit per-location confirmation so suggestions never overwrite saved configuration.
 - Access rules live in the database (RLS + security definer functions), never only in the UI: the lead role must be blocked server-side.
 - Location config (service-window hours, role offsets) is stored per `location_config_versions` row; shifts store concrete instants, so editing config never rewrites past shifts.
 - Edits to shifts in confirmed weeks go through the `apply_shift_change` RPC, which sets the required reason; direct updates are rejected by trigger.

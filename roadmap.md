@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Patrono: riconoscimento dall'indirizzo, conferma e rettifica manuale
+- [x] Impostare e verificare San Jacopo, 25 luglio, per La BotteGaia
 - [x] Passo 5: fasce di servizio (colazione, aperitivo…) aggiungibili
 - [x] Passo 4: profili contrattuali
 - [x] Passo 6: persone (anagrafica, locali, mansioni, contratto, saldo ferie iniziale)
